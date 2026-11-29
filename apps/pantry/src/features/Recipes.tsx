@@ -1,5 +1,5 @@
-import { useState } from 'preact/hooks';
-import { getGeminiKey, GeminiError, suggestRecipes, type SuggestOptions, type Suggestion } from '../ai/gemini';
+import { useEffect, useState } from 'preact/hooks';
+import { getGeminiKey, GeminiError, suggestRecipes, type Progress, type SuggestOptions, type Suggestion } from '../ai/gemini';
 import { useApp } from '../context';
 import { today } from '../data/expiry';
 import { fit } from '../data/recipes';
@@ -28,20 +28,36 @@ export function Recipes() {
   const [shown, setShown] = useState<Shown | null>(null);
   const [editing, setEditing] = useState<Recipe | 'new' | null>(null);
   const hasKey = !!getGeminiKey();
+  const [progress, setProgress] = useState<Progress>({ started: false, recipes: 0 });
+  const [startedAt, setStartedAt] = useState(0);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [busy]);
 
   const ask = async () => {
     setBusy(true);
     setError(undefined);
+    setProgress({ started: false, recipes: 0 });
+    setStartedAt(Date.now());
+    // Locking the screen or leaving the app drops the connection, so the screen stays on meanwhile.
+    let lock: { release: () => Promise<void> } | undefined;
+    try { lock = await (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen'); } catch { /* not supported */ }
     try {
-      const next = await suggestRecipes(items, today(), { ...options, appliances });
+      const next = await suggestRecipes(items, today(), { ...options, appliances }, undefined, undefined, setProgress);
       lastSuggestions = next;
       setSuggestions(next);
     } catch (e) {
       setError(e instanceof GeminiError ? e.message : 'Something went wrong asking Gemini. Try again.');
     } finally {
       setBusy(false);
+      void lock?.release().catch(() => undefined);
     }
   };
+  const seconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+  const status = !progress.started ? `Asking Gemini… ${seconds} s` : `Writing recipe ${Math.min(3, progress.recipes + 1)} of 3… ${seconds} s`;
 
   /** Appliances a saved recipe needs that the kitchen does not have. */
   const lacking = (r: Pick<Recipe, 'appliances'>) => (appliances.length ? (r.appliances ?? []).filter((a) => !appliances.includes(a)) : []);
@@ -79,8 +95,9 @@ export function Recipes() {
                 ))}
               </div>
               <button type="button" class="btn primary block" style={{ marginTop: 14 }} disabled={busy || !items.length} onClick={() => void ask()}>
-                <Icon name="spark" />{busy ? 'Asking Gemini…' : suggestions.length ? 'Suggest 3 more' : 'Suggest 3 recipes'}
+                <Icon name="spark" />{busy ? status : suggestions.length ? 'Suggest 3 more' : 'Suggest 3 recipes'}
               </button>
+              {busy && <p class="muted small" role="status" style={{ marginBottom: 0 }}>This can take a little while. Keep Pantry open and the screen on until it finishes.</p>}
               {!items.length && <p class="muted small" style={{ marginBottom: 0 }}>Add some food to the pantry first.</p>}
               {error && <p class="note" role="alert" style={{ margin: '12px 0 0' }}>{error}</p>}
             </>

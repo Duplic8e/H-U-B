@@ -41,11 +41,11 @@ describe('asking Gemini for recipes', () => {
   it('sends the key in a header (not the address), and only names, counts and dates', async () => {
     let url = '', init: RequestInit = {};
     await suggestRecipes(PANTRY, '2026-11-19', { quick: true, request: 'something warm' }, async (u, i) => { url = u; init = i!; return answer([PASTA]); }, KEY);
-    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent');
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:streamGenerateContent?alt=sse');
     expect(url).not.toContain(KEY);
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe(KEY);
     const body = JSON.parse(String(init.body));
-    expect(body.generationConfig).toMatchObject({ responseMimeType: 'application/json', responseJsonSchema: { type: 'object', required: ['recipes'] } });
+    expect(body.generationConfig).toMatchObject({ responseMimeType: 'application/json', responseJsonSchema: { type: 'object', required: ['recipes'] }, thinkingConfig: { thinkingLevel: 'LOW' } });
     const prompt = body.contents[0].parts[0].text as string;
     expect(prompt).toContain('1. Spaghetti x1, expires in 2 days');
     expect(prompt).toContain('2. Chopped tomatoes, 400 g (Mutti) x2');
@@ -73,10 +73,10 @@ describe('asking Gemini for recipes', () => {
       return answer([PASTA]);
     };
     await suggestRecipes(PANTRY, '2026-11-19', {}, fake, KEY);
-    expect(asked).toEqual(['models/gemini-flash-latest:generateContent', 'models?pageSize=200', 'models/gemini-3.6-flash:generateContent']);
+    expect(asked).toEqual(['models/gemini-flash-latest:streamGenerateContent?alt=sse', 'models?pageSize=200', 'models/gemini-3.6-flash:streamGenerateContent?alt=sse']);
     asked.length = 0;
     await suggestRecipes(PANTRY, '2026-11-19', {}, fake, KEY);
-    expect(asked).toEqual(['models/gemini-3.6-flash:generateContent']);
+    expect(asked).toEqual(['models/gemini-3.6-flash:streamGenerateContent?alt=sse']);
   });
 
   it('explains each way it can fail', async () => {
@@ -130,5 +130,70 @@ describe('appliances and units', () => {
     const [r] = await suggestRecipes(PANTRY, '2026-11-19', {}, async (_u, i) => { prompt = JSON.parse(String(i!.body)).contents[0].parts[0].text; return answer([{ ...PASTA, appliances: ['Oven'] }]); }, KEY);
     expect(prompt).not.toContain('appliances');
     expect(r!.appliances).toEqual(['Oven']);
+  });
+});
+
+/** A server-sent-events body, delivered piece by piece, optionally stalling or breaking partway. */
+function sse(pieces: string[], opts: { stallAfter?: number; breakAfter?: number; delayMs?: number } = {}) {
+  let i = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (opts.breakAfter !== undefined && i === opts.breakAfter) { controller.error(new TypeError('network connection was lost')); return; }
+      if (opts.stallAfter !== undefined && i === opts.stallAfter) { await new Promise(() => {}); }
+      if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
+      if (i >= pieces.length) { controller.close(); return; }
+      controller.enqueue(new TextEncoder().encode(pieces[i++]!));
+    },
+  });
+  return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}
+const event = (text: string, finishReason?: string) => `data: ${JSON.stringify({ candidates: [{ ...(finishReason ? { finishReason } : {}), content: { parts: [{ text }] } }] })}\r\n\r\n`.replace(/\r\n/g, '\n');
+
+describe('a streamed answer', () => {
+  const full = JSON.stringify({ recipes: [PASTA, { ...PASTA, title: 'Second' }] });
+  const halves = [full.slice(0, 120), full.slice(120, 400), full.slice(400)];
+
+  it('is put together from its pieces, reporting progress, even when events are split across reads', async () => {
+    const seen: number[] = [];
+    const evts = [event(halves[0]!), event(halves[1]!), event(halves[2]!, 'STOP')].join('');
+    const raw = [evts.slice(0, 50), evts.slice(50, 333), evts.slice(333)];
+    const result = await suggestRecipes(PANTRY, '2026-11-19', {}, async () => sse(raw), KEY, (p) => seen.push(p.recipes));
+    expect(result.map((r) => r.title)).toEqual(['Tomato spaghetti', 'Second']);
+    expect(seen[0]).toBe(0);
+    expect(seen.at(-1)).toBe(2);
+  });
+
+  it('skips thinking parts', async () => {
+    const thought = `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'hmm', thought: true }] } }] })}\n\n`;
+    const result = await suggestRecipes(PANTRY, '2026-11-19', {}, async () => sse([thought, event(full, 'STOP')]), KEY);
+    expect(result).toHaveLength(2);
+  });
+
+  it('gives up when the stream goes quiet, and when it takes too long overall', async () => {
+    const quiet = await suggestRecipes(PANTRY, '2026-11-19', {}, async () => sse([event(halves[0]!)], { stallAfter: 1 }), KEY, undefined, { idleMs: 30, totalMs: 5000 }).catch((e: GeminiError) => e);
+    expect(quiet).toMatchObject({ kind: 'timeout', message: expect.stringMatching(/stopped answering/) });
+    const slow = await suggestRecipes(PANTRY, '2026-11-19', {}, async () => sse(Array.from({ length: 1000 }, () => ': keep-alive\n\n'), { delayMs: 10 }), KEY, undefined, { idleMs: 5000, totalMs: 60 }).catch((e: GeminiError) => e);
+    // A stream that keeps sending without finishing is cut off too.
+    expect(slow).toMatchObject({ kind: 'timeout', message: expect.stringMatching(/taking too long/) });
+    const never = await suggestRecipes(PANTRY, '2026-11-19', {}, (_u, init) => new Promise((_r, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))), KEY, undefined, { idleMs: 30, totalMs: 5000 }).catch((e: GeminiError) => e);
+    expect(never).toMatchObject({ kind: 'timeout' });
+  });
+
+  it('says so when the connection drops partway', async () => {
+    const dropped = await suggestRecipes(PANTRY, '2026-11-19', {}, async () => sse([event(halves[0]!), event(halves[1]!)], { breakAfter: 1 }), KEY).catch((e: GeminiError) => e);
+    expect(dropped).toMatchObject({ kind: 'network', message: expect.stringMatching(/dropped while it was writing/) });
+  });
+
+  it('asks again without a thinking level when the model refuses one, and remembers', async () => {
+    const bodies: Array<{ generationConfig: { thinkingConfig?: unknown } }> = [];
+    const fake = async (_u: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init!.body));
+      bodies.push(body);
+      if (body.generationConfig.thinkingConfig) return new Response(JSON.stringify({ error: { code: 400, message: 'Thinking level is not supported for this model.' } }), { status: 400 });
+      return answer([PASTA]);
+    };
+    await suggestRecipes(PANTRY, '2026-11-19', {}, fake, KEY);
+    await suggestRecipes(PANTRY, '2026-11-19', {}, fake, KEY);
+    expect(bodies.map((b) => !!b.generationConfig.thinkingConfig)).toEqual([true, false, false]);
   });
 });

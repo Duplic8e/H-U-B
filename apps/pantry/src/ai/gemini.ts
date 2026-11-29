@@ -7,6 +7,14 @@ import type { Item, RecipeIngredient } from '../data/types';
 
 const KEY = 'pantry-gemini-key';
 const MODEL = 'pantry-gemini-model';
+/** Set once the model refused a thinking level (models before Gemini 3), so it is not sent again. */
+const NO_LEVEL = 'pantry-gemini-no-thinking-level';
+/** Give up when nothing has arrived for this long, or the whole answer takes longer than the cap. */
+export const IDLE_MS = 60_000;
+export const TOTAL_MS = 180_000;
+
+/** How far an answer has got, for the progress line. */
+export interface Progress { started: boolean; recipes: number }
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 /** Google's alias for its current Flash model, which the free tier covers. */
 export const DEFAULT_MODEL = 'gemini-flash-latest';
@@ -17,7 +25,7 @@ export function setGeminiKey(key: string) { try { store()?.setItem(KEY, key.trim
 export function clearGeminiKey() { try { store()?.removeItem(KEY); store()?.removeItem(MODEL); } catch { /* private mode */ } }
 
 export class GeminiError extends Error {
-  constructor(readonly kind: 'no_key' | 'bad_key' | 'quota' | 'blocked' | 'network' | 'bad_response', message: string) {
+  constructor(readonly kind: 'no_key' | 'bad_key' | 'quota' | 'blocked' | 'network' | 'timeout' | 'bad_response', message: string) {
     super(message);
     this.name = 'GeminiError';
   }
@@ -123,7 +131,7 @@ export function buildPrompt(pantry: string, o: SuggestOptions): string {
   return [
     'Suggest 3 different home recipes that use what is in this pantry.',
     'For each ingredient from the pantry, give its number in "pantry"; for anything else use 0.',
-    'Write steps a home cook can follow, in order, one action per step. Amounts in metric with common kitchen measures (cups, tbsp).',
+    'Write steps a home cook can follow, in order, one short action per step, at most 8 steps. Keep the summary to one sentence. Amounts in metric with common kitchen measures (cups, tbsp).',
     ...wishes,
     '',
     'Pantry:',
@@ -174,44 +182,124 @@ async function findFlashModel(key: string, doFetch: Fetch): Promise<string | nul
   return flash[0]?.id ?? null;
 }
 
-/** Asks Gemini for 3 recipes from the pantry. */
-export async function suggestRecipes(items: Item[], today: string, options: SuggestOptions = {}, doFetch: Fetch = (i, init) => fetch(i, init), key = getGeminiKey()): Promise<Suggestion[]> {
+type Chunk = { candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>; promptFeedback?: { blockReason?: string } };
+
+/** Reads Gemini's answer as it streams in (server-sent events), or whole if it came back as one JSON
+ *  document. Calls `onText` with the text so far, and gives up when the stream goes quiet. */
+async function readAnswer(res: Response, onText: (text: string) => void, idle: () => void, signal: AbortSignal): Promise<{ text: string; finish?: string; blocked?: boolean }> {
+  let text = '', finish: string | undefined, blocked = false;
+  const take = (chunk: Chunk) => {
+    if (chunk.promptFeedback?.blockReason) blocked = true;
+    const c = chunk.candidates?.[0];
+    if (c?.finishReason) finish = c.finishReason;
+    const add = c?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('') ?? '';
+    if (add) { text += add; onText(text); }
+  };
+  const type = res.headers.get('content-type') ?? '';
+  if (!type.includes('event-stream') || !res.body) {
+    // Not streamed: one response, or an array of them.
+    const whole = (await res.json().catch(() => null)) as Chunk | Chunk[] | null;
+    for (const c of Array.isArray(whole) ? whole : whole ? [whole] : []) take(c);
+    return { text, finish, blocked };
+  }
+  const reader = res.body.getReader();
+  // A time limit ends a read that is waiting, whatever the network is doing.
+  const stop = () => void reader.cancel().catch(() => undefined);
+  if (signal.aborted) stop();
+  signal.addEventListener('abort', stop, { once: true });
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    idle();
+    buffer += decoder.decode(value, { stream: true });
+    let cut: number;
+    while ((cut = buffer.indexOf('\n\n')) >= 0) {
+      const event = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      const data = event.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('');
+      if (data) { try { take(JSON.parse(data) as Chunk); } catch { /* a malformed event is skipped */ } }
+    }
+  }
+  return { text, finish, blocked };
+}
+
+/** Asks Gemini for 3 recipes from the pantry. The answer streams in, so `onProgress` can show it
+ *  arriving; it gives up after a minute of silence or three minutes in all. */
+export async function suggestRecipes(items: Item[], today: string, options: SuggestOptions = {}, doFetch: Fetch = (i, init) => fetch(i, init), key = getGeminiKey(), onProgress?: (p: Progress) => void, limits = { idleMs: IDLE_MS, totalMs: TOTAL_MS }): Promise<Suggestion[]> {
   if (!key) throw new GeminiError('no_key', 'Add your Gemini key in Settings first.');
-  const { text, byNumber } = describePantry(items, today);
-  const body = JSON.stringify({
-    contents: [{ role: 'user', parts: [{ text: buildPrompt(text, options) }] }],
-    generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schemaFor(options.appliances), maxOutputTokens: 8192 },
+  const { text: pantry, byNumber } = describePantry(items, today);
+  const abort = new AbortController();
+  let why: 'idle' | 'total' | undefined;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const idle = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => { why = 'idle'; abort.abort(); }, limits.idleMs); };
+  const totalTimer = setTimeout(() => { why = 'total'; abort.abort(); }, limits.totalMs);
+  const stopped = () => new GeminiError('timeout', why === 'idle'
+    ? 'Gemini stopped answering. Try again (keep Pantry open and the screen on until it finishes).'
+    : 'Gemini is taking too long today. Try again in a moment, or ask for something simpler.');
+
+  const levelOff = (() => { try { return store()?.getItem(NO_LEVEL) === '1'; } catch { return false; } })();
+  const bodyFor = (withLevel: boolean) => JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: buildPrompt(pantry, options) }] }],
+    generationConfig: {
+      responseMimeType: 'application/json', responseJsonSchema: schemaFor(options.appliances), maxOutputTokens: 8192,
+      // Recipes need little reasoning; the default level made answers slow.
+      ...(withLevel ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
+    },
   });
-  const call = async (model: string) => {
+  const call = async (model: string, withLevel: boolean) => {
+    idle();
     try {
-      return await doFetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body });
+      return await doFetch(`${API}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: bodyFor(withLevel), signal: abort.signal });
     } catch {
-      throw new GeminiError('network', 'Could not reach Gemini. Check your connection.');
+      throw why ? stopped() : new GeminiError('network', 'Could not reach Gemini. Check your connection.');
     }
   };
-  let model = (() => { try { return store()?.getItem(MODEL) || DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } })();
-  let res = await call(model);
-  if (res.status === 404) {
-    // The model was renamed or retired: use the newest Flash model this key can call, and remember it.
-    const found = await findFlashModel(key, doFetch).catch((e) => { throw e instanceof GeminiError ? e : new GeminiError('network', 'Could not reach Gemini.'); });
-    if (!found) throw new GeminiError('bad_response', 'Gemini has no Flash model available for this key.');
-    model = found;
-    try { store()?.setItem(MODEL, model); } catch { /* not remembered */ }
-    res = await call(model);
-  }
-  if (!res.ok) throw await failure(res);
 
-  const data = (await res.json().catch(() => null)) as { candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>; promptFeedback?: { blockReason?: string } } | null;
-  const candidate = data?.candidates?.[0];
-  if (data?.promptFeedback?.blockReason || (candidate?.finishReason && !['STOP', 'MAX_TOKENS'].includes(candidate.finishReason))) {
-    throw new GeminiError('blocked', 'Gemini declined this request. Try different wording.');
+  try {
+    let model = (() => { try { return store()?.getItem(MODEL) || DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } })();
+    let withLevel = !levelOff;
+    let res = await call(model, withLevel);
+    if (res.status === 404) {
+      // The model was renamed or retired: use the newest Flash model this key can call, and remember it.
+      const found = await findFlashModel(key, doFetch).catch((e) => { throw e instanceof GeminiError ? e : new GeminiError('network', 'Could not reach Gemini.'); });
+      if (!found) throw new GeminiError('bad_response', 'Gemini has no Flash model available for this key.');
+      model = found;
+      try { store()?.setItem(MODEL, model); } catch { /* not remembered */ }
+      res = await call(model, withLevel);
+    }
+    if (res.status === 400 && withLevel) {
+      // Models before Gemini 3 refuse a thinking level: ask again without it, and remember.
+      const detail = await res.clone().text().catch(() => '');
+      if (/thinking/i.test(detail)) {
+        withLevel = false;
+        try { store()?.setItem(NO_LEVEL, '1'); } catch { /* not remembered */ }
+        res = await call(model, false);
+      }
+    }
+    if (!res.ok) throw await failure(res);
+
+    onProgress?.({ started: false, recipes: 0 });
+    let answer: Awaited<ReturnType<typeof readAnswer>>;
+    try {
+      answer = await readAnswer(res, (t) => onProgress?.({ started: true, recipes: (t.match(/"steps"\s*:/g) ?? []).length }), idle, abort.signal);
+    } catch {
+      throw why ? stopped() : new GeminiError('network', 'The connection to Gemini dropped while it was writing. Keep Pantry open and the screen on, then try again.');
+    }
+    if (why) throw stopped();
+    if (answer.blocked || (answer.finish && !['STOP', 'MAX_TOKENS'].includes(answer.finish))) {
+      throw new GeminiError('blocked', 'Gemini declined this request. Try different wording.');
+    }
+    let parsed: unknown;
+    try { parsed = JSON.parse(answer.text); } catch { throw new GeminiError('bad_response', 'Gemini\'s answer was cut off or unreadable. Try again.'); }
+    const recipes = ((parsed as { recipes?: unknown[] })?.recipes ?? []).map((r) => checkSuggestion(r, byNumber, options.appliances ?? [])).filter((r): r is Suggestion => !!r);
+    if (!recipes.length) throw new GeminiError('bad_response', 'Gemini did not return any usable recipes. Try again.');
+    return recipes;
+  } finally {
+    clearTimeout(idleTimer);
+    clearTimeout(totalTimer);
   }
-  const json = candidate?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('') ?? '';
-  let parsed: unknown;
-  try { parsed = JSON.parse(json); } catch { throw new GeminiError('bad_response', 'Gemini\'s answer was cut off or unreadable. Try again.'); }
-  const recipes = ((parsed as { recipes?: unknown[] })?.recipes ?? []).map((r) => checkSuggestion(r, byNumber, options.appliances ?? [])).filter((r): r is Suggestion => !!r);
-  if (!recipes.length) throw new GeminiError('bad_response', 'Gemini did not return any usable recipes. Try again.');
-  return recipes;
 }
 
 /** Checks a key by listing the models it can use; no recipe quota is spent. */

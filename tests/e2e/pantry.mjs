@@ -111,7 +111,12 @@ async function gemini(route) {
     { title: 'Nutella toast', summary: 'A sweet snack.', minutes: 5, servings: 1, kcalPerServing: 320, ingredients: [{ name: 'Nutella', amount: '2 tbsp', pantry: n('Nutella') }, { name: 'bread', amount: '2 slices', pantry: 0 }], steps: ['Toast the bread.', 'Spread the Nutella.'] },
     { title: 'Toothpick fruit skewers', summary: 'Party bites.', minutes: 10, servings: 4, kcalPerServing: 90, ingredients: [{ name: 'toothpicks', amount: '12', pantry: n('Flat toothpicks') }, { name: 'grapes', amount: '1 cup', pantry: 0 }], steps: ['Thread the fruit.'] },
   ];
-  return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ recipes }) }] } }] }) });
+  // Streamed like the real API: server-sent events, the JSON split across several of them.
+  const text = JSON.stringify({ recipes });
+  const cut = Math.floor(text.length / 3);
+  const parts = [text.slice(0, cut), text.slice(cut, 2 * cut), text.slice(2 * cut)];
+  const body = parts.map((t, i) => `data: ${JSON.stringify({ candidates: [{ ...(i === 2 ? { finishReason: 'STOP' } : {}), content: { parts: [{ text: t }] } }] })}\n\n`).join('');
+  return route.fulfill({ status: 200, headers: cors, contentType: 'text/event-stream', body });
 }
 
 const IPHONE = `html:root { --safe-top: 59px; --safe-bottom: 34px; }`;
@@ -379,10 +384,12 @@ const ideas = gp.getByRole('list', { name: 'Suggestions' });
 await ideas.getByText('Nutella toast').waitFor({ timeout: 15000 });
 await ideas.getByText('Missing 1: bread').waitFor();
 await shot(gp, '10-recipes');
-const asked = geminiCalls.find((c) => c.path.endsWith(':generateContent'));
+const asked = geminiCalls.find((c) => c.path.endsWith(':streamGenerateContent'));
+assert.equal(asked.search, '?alt=sse');
 assert.equal(asked.key, GEMINI_KEY);
 assert.ok(!asked.search.includes(GEMINI_KEY) && !asked.path.includes(GEMINI_KEY), 'the key is never in the address');
 const askedBody = JSON.parse(asked.body);
+assert.deepEqual(askedBody.generationConfig.thinkingConfig, { thinkingLevel: 'LOW' });
 assert.match(askedBody.contents[0].parts[0].text, /Nutella, 400 g \(Ferrero\) x2/);
 assert.match(askedBody.contents[0].parts[0].text, /Chicken thighs \(frozen\) x6 pieces/);
 assert.match(askedBody.contents[0].parts[0].text, /only these appliances: Microwave, Air fryer, Electric skillet/);
