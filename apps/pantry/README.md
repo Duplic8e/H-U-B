@@ -97,6 +97,9 @@ by listing models, which spends no quota.
   so the screen shows which recipe is being written. It gives up after a minute with nothing arriving or
   three minutes in all, with a message saying which. The screen is kept awake while it writes, since a
   locked screen or switching apps drops the connection.
+- **When Gemini is overloaded** (503 and other 5xx from Google, common on the free tier at busy times), it
+  waits 2 s and 6 s and asks again, then tries up to two other Flash models the key can use, saying so on
+  screen. Only if all of those are overloaded does it give up, with a message that it is Google's side.
 
 ## The built-in copy
 
