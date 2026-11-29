@@ -47,6 +47,9 @@ What food is at home, for the Hub. Served at `/H-U-B/pantry/`.
   ideas then use only those: the prompt says so and the answer's schema only allows those appliance
   names; a suggestion listing another is dropped. Saved recipes needing an appliance you don't have say so.
   The list is backed up with the pantry.
+- **Copy for another AI** (Recipes screen, no key needed): copies a ready-to-paste request to the
+  clipboard: your pantry grouped by category with amounts and use-by dates (household and pet items left
+  out), your appliances and the preferences ticked. A sheet shows the text, with Copy again and Share.
 - **Quantity**: scanning a product you already have adds one. Minus uses one up; the last one removes
   the item, with Undo.
 - **Expiry date**, optional, one per product. Dated items list soonest first; expired items and those
