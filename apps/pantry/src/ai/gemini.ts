@@ -13,8 +13,13 @@ const NO_LEVEL = 'pantry-gemini-no-thinking-level';
 export const IDLE_MS = 60_000;
 export const TOTAL_MS = 180_000;
 
-/** How far an answer has got, for the progress line. */
-export interface Progress { started: boolean; recipes: number }
+/** How far an answer has got, for the progress line. `note` says what is happening while it waits. */
+export interface Progress { started: boolean; recipes: number; note?: string }
+
+/** Google's servers are overloaded or briefly down: worth waiting and asking again. */
+const BUSY = new Set([500, 502, 503, 504]);
+/** Waits before the 2nd and 3rd try on the same model. */
+export const RETRY_MS = [2000, 6000];
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 /** Google's alias for its current Flash model, which the free tier covers. */
 export const DEFAULT_MODEL = 'gemini-flash-latest';
@@ -25,7 +30,7 @@ export function setGeminiKey(key: string) { try { store()?.setItem(KEY, key.trim
 export function clearGeminiKey() { try { store()?.removeItem(KEY); store()?.removeItem(MODEL); } catch { /* private mode */ } }
 
 export class GeminiError extends Error {
-  constructor(readonly kind: 'no_key' | 'bad_key' | 'quota' | 'blocked' | 'network' | 'timeout' | 'bad_response', message: string) {
+  constructor(readonly kind: 'no_key' | 'bad_key' | 'quota' | 'busy' | 'blocked' | 'network' | 'timeout' | 'bad_response', message: string) {
     super(message);
     this.name = 'GeminiError';
   }
@@ -166,20 +171,28 @@ async function failure(res: Response): Promise<GeminiError> {
   let detail = '';
   try { detail = JSON.stringify(await res.json()); } catch { /* not JSON */ }
   if (res.status === 429) return new GeminiError('quota', 'Gemini\'s free limit is used up for now. Try again later (the daily limit resets each day).');
+  if (BUSY.has(res.status)) return new GeminiError('busy', `Gemini is overloaded right now (error ${res.status} from Google). It isn't your key or Pantry; try again in a few minutes.`);
   if (res.status === 401 || res.status === 403 || /API_KEY_INVALID|API key not valid/i.test(detail)) return new GeminiError('bad_key', 'Gemini did not accept the key. Check it in Settings.');
   return new GeminiError('bad_response', `Gemini returned an error (${res.status}).`);
 }
 
-/** The current Flash model, if Google renamed the default alias. */
-async function findFlashModel(key: string, doFetch: Fetch): Promise<string | null> {
+/** The Flash models this key can use, newest first, then the Flash-Lite ones. */
+async function flashModels(key: string, doFetch: Fetch): Promise<string[]> {
   const res = await doFetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
   if (!res.ok) throw await failure(res);
   const { models = [] } = (await res.json()) as { models?: Array<{ name?: string; supportedGenerationMethods?: string[] }> };
-  const flash = models
+  const usable = models
     .map((m) => ({ id: (m.name ?? '').replace(/^models\//, ''), ok: m.supportedGenerationMethods?.includes('generateContent') }))
-    .filter((m) => m.ok && /^gemini-[\d.]+-flash$/.test(m.id))
-    .sort((a, b) => Number(b.id.match(/[\d.]+/)?.[0] ?? 0) - Number(a.id.match(/[\d.]+/)?.[0] ?? 0));
-  return flash[0]?.id ?? null;
+    .filter((m) => m.ok)
+    .map((m) => m.id);
+  const version = (id: string) => Number(id.match(/[\d.]+/)?.[0] ?? 0);
+  const newestFirst = (ids: string[]) => ids.sort((a, b) => version(b) - version(a));
+  return [...newestFirst(usable.filter((id) => /^gemini-[\d.]+-flash$/.test(id))), ...newestFirst(usable.filter((id) => /^gemini-[\d.]+-flash-lite$/.test(id)))];
+}
+
+/** The current Flash model, if Google renamed the default alias. */
+async function findFlashModel(key: string, doFetch: Fetch): Promise<string | null> {
+  return (await flashModels(key, doFetch)).find((id) => !id.endsWith('-lite')) ?? null;
 }
 
 type Chunk = { candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>; promptFeedback?: { blockReason?: string } };
@@ -227,7 +240,7 @@ async function readAnswer(res: Response, onText: (text: string) => void, idle: (
 
 /** Asks Gemini for 3 recipes from the pantry. The answer streams in, so `onProgress` can show it
  *  arriving; it gives up after a minute of silence or three minutes in all. */
-export async function suggestRecipes(items: Item[], today: string, options: SuggestOptions = {}, doFetch: Fetch = (i, init) => fetch(i, init), key = getGeminiKey(), onProgress?: (p: Progress) => void, limits = { idleMs: IDLE_MS, totalMs: TOTAL_MS }): Promise<Suggestion[]> {
+export async function suggestRecipes(items: Item[], today: string, options: SuggestOptions = {}, doFetch: Fetch = (i, init) => fetch(i, init), key = getGeminiKey(), onProgress?: (p: Progress) => void, limits: { idleMs: number; totalMs: number; retryMs?: number[] } = { idleMs: IDLE_MS, totalMs: TOTAL_MS }): Promise<Suggestion[]> {
   if (!key) throw new GeminiError('no_key', 'Add your Gemini key in Settings first.');
   const { text: pantry, byNumber } = describePantry(items, today);
   const abort = new AbortController();
@@ -239,7 +252,7 @@ export async function suggestRecipes(items: Item[], today: string, options: Sugg
     ? 'Gemini stopped answering. Try again (keep Pantry open and the screen on until it finishes).'
     : 'Gemini is taking too long today. Try again in a moment, or ask for something simpler.');
 
-  const levelOff = (() => { try { return store()?.getItem(NO_LEVEL) === '1'; } catch { return false; } })();
+  const levelOff = (model: string) => { try { return store()?.getItem(`${NO_LEVEL}:${model}`) === '1'; } catch { return false; } };
   const bodyFor = (withLevel: boolean) => JSON.stringify({
     contents: [{ role: 'user', parts: [{ text: buildPrompt(pantry, options) }] }],
     generationConfig: {
@@ -257,25 +270,46 @@ export async function suggestRecipes(items: Item[], today: string, options: Sugg
     }
   };
 
+  const pause = (ms: number) => new Promise<void>((resolve, reject) => {
+    if (abort.signal.aborted) { reject(stopped()); return; }
+    const t = setTimeout(resolve, ms);
+    abort.signal.addEventListener('abort', () => { clearTimeout(t); reject(stopped()); }, { once: true });
+  });
+  /** One request to one model, sent again without a thinking level if that model refuses one (remembered). */
+  const send = async (model: string) => {
+    if (levelOff(model)) return call(model, false);
+    const res = await call(model, true);
+    if (res.status !== 400) return res;
+    const detail = await res.clone().text().catch(() => '');
+    if (!/thinking/i.test(detail)) return res;
+    try { store()?.setItem(`${NO_LEVEL}:${model}`, '1'); } catch { /* not remembered */ }
+    return call(model, false);
+  };
+
   try {
     let model = (() => { try { return store()?.getItem(MODEL) || DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } })();
-    let withLevel = !levelOff;
-    let res = await call(model, withLevel);
+    let res = await send(model);
     if (res.status === 404) {
       // The model was renamed or retired: use the newest Flash model this key can call, and remember it.
       const found = await findFlashModel(key, doFetch).catch((e) => { throw e instanceof GeminiError ? e : new GeminiError('network', 'Could not reach Gemini.'); });
       if (!found) throw new GeminiError('bad_response', 'Gemini has no Flash model available for this key.');
       model = found;
       try { store()?.setItem(MODEL, model); } catch { /* not remembered */ }
-      res = await call(model, withLevel);
+      res = await send(model);
     }
-    if (res.status === 400 && withLevel) {
-      // Models before Gemini 3 refuse a thinking level: ask again without it, and remember.
-      const detail = await res.clone().text().catch(() => '');
-      if (/thinking/i.test(detail)) {
-        withLevel = false;
-        try { store()?.setItem(NO_LEVEL, '1'); } catch { /* not remembered */ }
-        res = await call(model, false);
+    // Overloaded (503 and friends): wait and ask again, then try the other Flash models this key has.
+    const waits = limits.retryMs ?? RETRY_MS;
+    for (let i = 0; BUSY.has(res.status) && i < waits.length; i++) {
+      onProgress?.({ started: false, recipes: 0, note: `Gemini is busy, trying again (${i + 2} of ${waits.length + 1})…` });
+      await pause(waits[i]!);
+      res = await send(model);
+    }
+    if (BUSY.has(res.status)) {
+      const others = (await flashModels(key, doFetch).catch(() => [] as string[])).filter((id) => id !== model).slice(0, 2);
+      for (const other of others) {
+        onProgress?.({ started: false, recipes: 0, note: `${model} is overloaded, trying ${other}…` });
+        res = await send(other);
+        if (!BUSY.has(res.status) && res.status !== 404) break;
       }
     }
     if (!res.ok) throw await failure(res);

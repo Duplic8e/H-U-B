@@ -57,7 +57,7 @@ export function Recipes() {
     }
   };
   const seconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
-  const status = !progress.started ? `Asking Gemini… ${seconds} s` : `Writing recipe ${Math.min(3, progress.recipes + 1)} of 3… ${seconds} s`;
+  const status = progress.started ? `Writing recipe ${Math.min(3, progress.recipes + 1)} of 3… ${seconds} s` : `Asking Gemini… ${seconds} s`;
 
   /** Appliances a saved recipe needs that the kitchen does not have. */
   const lacking = (r: Pick<Recipe, 'appliances'>) => (appliances.length ? (r.appliances ?? []).filter((a) => !appliances.includes(a)) : []);
@@ -97,7 +97,7 @@ export function Recipes() {
               <button type="button" class="btn primary block" style={{ marginTop: 14 }} disabled={busy || !items.length} onClick={() => void ask()}>
                 <Icon name="spark" />{busy ? status : suggestions.length ? 'Suggest 3 more' : 'Suggest 3 recipes'}
               </button>
-              {busy && <p class="muted small" role="status" style={{ marginBottom: 0 }}>This can take a little while. Keep Pantry open and the screen on until it finishes.</p>}
+              {busy && <p class="muted small" role="status" style={{ marginBottom: 0 }}>{progress.note && !progress.started ? `${progress.note} ` : ''}This can take a little while. Keep Pantry open and the screen on until it finishes.</p>}
               {!items.length && <p class="muted small" style={{ marginBottom: 0 }}>Add some food to the pantry first.</p>}
               {error && <p class="note" role="alert" style={{ margin: '12px 0 0' }}>{error}</p>}
             </>

@@ -197,3 +197,45 @@ describe('a streamed answer', () => {
     expect(bodies.map((b) => !!b.generationConfig.thinkingConfig)).toEqual([true, false, false]);
   });
 });
+
+describe('when Gemini is overloaded', () => {
+  const busy = () => new Response(JSON.stringify({ error: { code: 503, message: 'The model is overloaded. Please try again later.', status: 'UNAVAILABLE' } }), { status: 503 });
+  const models = () => new Response(JSON.stringify({ models: [
+    { name: 'models/gemini-flash-latest', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-3.6-flash', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-3.5-flash', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-3.6-flash-lite', supportedGenerationMethods: ['generateContent'] },
+  ] }));
+  const quick = { idleMs: 5000, totalMs: 5000, retryMs: [1, 1] };
+
+  it('waits and asks again, saying so', async () => {
+    let n = 0;
+    const notes: string[] = [];
+    const result = await suggestRecipes(PANTRY, '2026-11-19', {}, async () => (++n < 3 ? busy() : answer([PASTA])), KEY, (p) => { if (p.note) notes.push(p.note); }, quick);
+    expect(result).toHaveLength(1);
+    expect(n).toBe(3);
+    expect(notes).toEqual(['Gemini is busy, trying again (2 of 3)…', 'Gemini is busy, trying again (3 of 3)…']);
+  });
+
+  it('then tries the other Flash models this key has', async () => {
+    const asked: string[] = [];
+    const result = await suggestRecipes(PANTRY, '2026-11-19', {}, async (u) => {
+      const path = u.replace('https://generativelanguage.googleapis.com/v1beta/', '');
+      asked.push(path);
+      if (path.startsWith('models?')) return models();
+      return path.includes('gemini-3.5-flash:') ? answer([PASTA]) : busy();
+    }, KEY, undefined, quick);
+    expect(result).toHaveLength(1);
+    expect(asked.filter((p) => p.includes(':stream'))).toEqual([
+      'models/gemini-flash-latest:streamGenerateContent?alt=sse', 'models/gemini-flash-latest:streamGenerateContent?alt=sse', 'models/gemini-flash-latest:streamGenerateContent?alt=sse',
+      'models/gemini-3.6-flash:streamGenerateContent?alt=sse', 'models/gemini-3.5-flash:streamGenerateContent?alt=sse',
+    ]);
+    // The overload is temporary: the next request starts from the usual model again.
+    expect(localStorage.getItem('pantry-gemini-model')).toBeNull();
+  });
+
+  it('says plainly that it is Google\'s side when every model is overloaded', async () => {
+    const err = await suggestRecipes(PANTRY, '2026-11-19', {}, async (u) => (u.includes('/models?') ? models() : busy()), KEY, undefined, quick).catch((e: GeminiError) => e);
+    expect(err).toMatchObject({ kind: 'busy', message: expect.stringMatching(/overloaded right now \(error 503 from Google\)/) });
+  });
+});
