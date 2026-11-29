@@ -6,6 +6,8 @@ import { fit } from '../data/recipes';
 import type { Recipe } from '../data/types';
 import { Header, Icon, useLive } from '../ui/kit';
 import { RecipeEditor } from './RecipeEditor';
+import { CopySheet } from './CopySheet';
+import { copyText, pantryForChat } from '../ai/chatPrompt';
 import { AppliancesSheet } from './AppliancesSheet';
 import { recipeMeta, RecipeSheet, type Shown } from './RecipeSheet';
 
@@ -21,6 +23,13 @@ export function Recipes() {
   const prefs = useLive(() => repo.getPrefs());
   const appliances = prefs?.appliances ?? [];
   const [pickAppliances, setPickAppliances] = useState(false);
+  const [copied, setCopied] = useState<{ text: string; ok: boolean } | null>(null);
+  /** Builds the request and copies it straight away (the tap allows the clipboard). */
+  const copyForAi = async () => {
+    const text = pantryForChat(items, today(), { ...options, appliances });
+    const ok = await copyText(text);
+    setCopied({ text, ok });
+  };
   const [options, setOptions] = useState<SuggestOptions>({});
   const [suggestions, setSuggestions] = useState<Suggestion[]>(lastSuggestions);
   const [busy, setBusy] = useState(false);
@@ -72,36 +81,34 @@ export function Recipes() {
       <div class="page">
         <section class="card">
           <h2>Ideas from your pantry</h2>
-          {!hasKey ? (
+          <button type="button" class="row kitchen" onClick={() => setPickAppliances(true)}>
+            <span class="row-main">
+              <span class="row-title">Your appliances</span>
+              <span class="row-sub">{appliances.length ? appliances.join(', ') : 'Not set: recipes may use any appliance'}</span>
+            </span>
+            <span class="link-btn" style={{ minHeight: 0 }}>{appliances.length ? 'Change' : 'Set'}</span>
+          </button>
+          <label class="field" style={{ marginTop: 8 }}><span>What do you feel like? (optional)</span>
+            <input class="input" value={options.request ?? ''} placeholder="e.g. something warm for dinner" enterkeyhint="go" onInput={(e) => setOptions({ ...options, request: e.currentTarget.value })} onKeyDown={(e) => { if (e.key === 'Enter' && !busy && hasKey) void ask(); }} />
+          </label>
+          <div class="chips" role="group" aria-label="Preferences">
+            {TOGGLES.map(([k, label]) => (
+              <button key={k} type="button" class="chip" aria-pressed={!!options[k]} onClick={() => setOptions({ ...options, [k]: !options[k] })}>{options[k] && <Icon name="check" />}{label}</button>
+            ))}
+          </div>
+          {hasKey ? (
             <>
-              <p class="muted" style={{ marginTop: 0 }}>Gemini can suggest recipes from what you have. It needs a free key from Google, which stays on this phone.</p>
-              <a class="btn primary block" href="#/settings">Set up Gemini</a>
-            </>
-          ) : (
-            <>
-              <button type="button" class="row kitchen" onClick={() => setPickAppliances(true)}>
-                <span class="row-main">
-                  <span class="row-title">Your appliances</span>
-                  <span class="row-sub">{appliances.length ? appliances.join(', ') : 'Not set: recipes may use any appliance'}</span>
-                </span>
-                <span class="link-btn" style={{ minHeight: 0 }}>{appliances.length ? 'Change' : 'Set'}</span>
-              </button>
-              <label class="field" style={{ marginTop: 8 }}><span>What do you feel like? (optional)</span>
-                <input class="input" value={options.request ?? ''} placeholder="e.g. something warm for dinner" enterkeyhint="go" onInput={(e) => setOptions({ ...options, request: e.currentTarget.value })} onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void ask(); }} />
-              </label>
-              <div class="chips" role="group" aria-label="Preferences">
-                {TOGGLES.map(([k, label]) => (
-                  <button key={k} type="button" class="chip" aria-pressed={!!options[k]} onClick={() => setOptions({ ...options, [k]: !options[k] })}>{options[k] && <Icon name="check" />}{label}</button>
-                ))}
-              </div>
               <button type="button" class="btn primary block" style={{ marginTop: 14 }} disabled={busy || !items.length} onClick={() => void ask()}>
                 <Icon name="spark" />{busy ? status : suggestions.length ? 'Suggest 3 more' : 'Suggest 3 recipes'}
               </button>
               {busy && <p class="muted small" role="status" style={{ marginBottom: 0 }}>{progress.note && !progress.started ? `${progress.note} ` : ''}This can take a little while. Keep Pantry open and the screen on until it finishes.</p>}
-              {!items.length && <p class="muted small" style={{ marginBottom: 0 }}>Add some food to the pantry first.</p>}
               {error && <p class="note" role="alert" style={{ margin: '12px 0 0' }}>{error}</p>}
             </>
+          ) : (
+            <p class="muted small" style={{ margin: '14px 0 0' }}>For suggestions right here, <a href="#/settings">add a free Gemini key</a>. Or copy your pantry into any AI chat:</p>
           )}
+          <button type="button" class={`btn block${hasKey ? '' : ' primary'}`} style={{ marginTop: 10 }} disabled={!items.length} onClick={() => void copyForAi()}>Copy for another AI</button>
+          {!items.length && <p class="muted small" style={{ marginBottom: 0 }}>Add some food to the pantry first.</p>}
         </section>
 
         {suggestions.length > 0 && (
@@ -155,6 +162,7 @@ export function Recipes() {
           onSaved={async (id) => { const saved = await repo.getRecipe(id); if (saved) setShown({ kind: 'saved', recipe: saved }); }}
         />
       )}
+      {copied && <CopySheet text={copied.text} copied={copied.ok} onClose={() => setCopied(null)} />}
       {pickAppliances && <AppliancesSheet current={appliances} onClose={() => setPickAppliances(false)} />}
       {editing && <RecipeEditor recipe={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
     </>

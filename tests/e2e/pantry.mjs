@@ -130,7 +130,7 @@ async function serveCopy(route) {
   return route.fulfill({ status: 200, contentType: file.endsWith('.json') ? 'application/json' : 'application/gzip', body: readFileSync(file) });
 }
 async function install() {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: shots ? 2 : 1, permissions: ['camera'], serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: shots ? 2 : 1, permissions: ['camera', 'clipboard-read', 'clipboard-write'], serviceWorkers: 'block' });
   await context.route(/^https:\/\/(world\.open\w+facts\.org|api\.nal\.usda\.gov)\//, openFoodFacts);
   await context.route('https://api.github.com/**', github);
   await context.route('**/barcodes/**', serveCopy);
@@ -346,7 +346,7 @@ assert.equal(await gp.locator('.banner').count(), 0);
 
 // Recipes from the pantry with Gemini; the key stays on the phone.
 await gp.getByRole('link', { name: 'Recipes' }).click();
-await gp.getByRole('link', { name: 'Set up Gemini' }).click();
+await gp.getByRole('link', { name: 'add a free Gemini key' }).click();
 await gp.getByLabel('Gemini API key').fill('wrong-key');
 await gp.getByRole('button', { name: 'Save' }).click();
 await gp.getByRole('alert').getByText('Gemini did not accept the key').waitFor();
@@ -430,6 +430,20 @@ await gp.getByRole('button', { name: 'Undo' }).click();
 await gp.getByText('Put back Flat toothpicks, 750 pcs').waitFor();
 await gp.getByRole('button', { name: 'Done' }).click();
 await row(gp, 'Flat toothpicks').locator('output', { hasText: '1' }).waitFor();
+
+// Copy the pantry for another AI: straight to the clipboard, and shown.
+await gp.goto(`${url}#/recipes`);
+await gp.getByRole('button', { name: 'Copy for another AI' }).click();
+const copiedSheet = gp.getByRole('dialog', { name: 'Copied to clipboard' });
+await copiedSheet.waitFor();
+const clip = await gp.evaluate(() => navigator.clipboard.readText());
+assert.match(clip, /^Suggest 3 different recipes I can make/);
+assert.match(clip, /My kitchen only has these appliances: Microwave, Air fryer, Electric skillet/);
+assert.match(clip, /Protein:\n- Chicken thighs \(frozen\): 6 pieces/);
+assert.doesNotMatch(clip, /toothpicks/i);
+assert.equal(await copiedSheet.getByLabel('Pantry for another AI').inputValue(), clip);
+await shot(gp, '15-copy');
+await copiedSheet.getByRole('button', { name: 'Close' }).click();
 await bags.context.close();
 
 await browser.close();
