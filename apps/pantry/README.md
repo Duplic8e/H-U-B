@@ -92,6 +92,11 @@ by listing models, which spends no quota.
 - **Model:** `gemini-flash-latest`. If Google retires that name, Pantry lists the models the key can use,
   switches to the newest `gemini-X-flash`, and remembers it.
 - Answers come back as JSON against a schema (`responseJsonSchema`) and are checked before they are shown.
+- **Speed and reliability:** the request asks for a low thinking level (`thinkingLevel: LOW`; dropped and
+  remembered if a model refuses it) and short steps, and streams the answer (`streamGenerateContent?alt=sse`)
+  so the screen shows which recipe is being written. It gives up after a minute with nothing arriving or
+  three minutes in all, with a message saying which. The screen is kept awake while it writes, since a
+  locked screen or switching apps drops the connection.
 
 ## The built-in copy
 
