@@ -166,9 +166,9 @@ export const PortfolioHoldingsMobile: React.FC<PortfolioHoldingsMobileProps> = (
           return (
             <div key={a.account} data-testid={`portfolio-mobile-${a.account}`} className="themed-card rounded-lg p-4 flex flex-col gap-2">
               <div className="flex items-baseline justify-between gap-3">
-                <h3 className="text-[15px] font-semibold text-text-primary">
+                <h2 className="text-[15px] font-semibold text-text-primary">
                   {a.account} <span className="text-text-secondary font-normal text-[13px]">{a.holdings.length}</span>
-                </h3>
+                </h2>
                 <p className="text-[13px] tabular-nums text-text-secondary">
                   {formatMoney(value)} <span className={tone(pl)}>{pl >= 0 ? '+' : ''}{formatMoney(pl)}</span>
                 </p>

@@ -439,7 +439,8 @@ test('the Settings sheet is organized: 44px actions, centred Reminders row, noth
         : panel.getByRole('button', { name, exact: true })
     await expect(target).toBeVisible()
     const box = (await target.boundingBox())!
-    expect(box.height, name + ' height').toBeGreaterThanOrEqual(44)
+    // 43.9, not 44: mid-animation the browser can report 43.99997 for a 44px button.
+    expect(box.height, name + ' height').toBeGreaterThanOrEqual(43.9)
   }
 
   // Measure both centres in one frame so the sheet's entrance animation cannot
