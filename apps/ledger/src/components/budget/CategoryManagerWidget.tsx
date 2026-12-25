@@ -8,7 +8,7 @@ import { ReallocationModal } from './ReallocationModal';
 import { totalMonthlyBudget } from '../../store/budgetSelectors';
 import { formatMoney, formatMoneyWithCents } from '../planner/format';
 import { categoryExpenseBreakdown } from '../../utils/budget/categoryStats';
-import { countsAsIncome } from '../../utils/budget/sharedExpenses';
+import { countsAsExpense, countsAsIncome } from '../../utils/budget/sharedExpenses';
 import { cadenceOf, monthlyEquivalent } from '../../utils/budget/cadence';
 import { BillToggle } from './BillToggle';
 import { useDetectedBillIds } from '../../hooks/useBillIds';
@@ -103,7 +103,7 @@ export const CategoryManagerWidget: React.FC<CategoryManagerWidgetProps> = ({ se
   };
 
   const thisMonthExpenses = Object.values(transactions).filter(
-    t => t.type === 'expense' && t.date.startsWith(selectedMonth)
+    t => countsAsExpense(t) && t.date.startsWith(selectedMonth)
   );
   
   const thisMonthIncome = Object.values(transactions).filter(

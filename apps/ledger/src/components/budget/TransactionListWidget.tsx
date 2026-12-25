@@ -13,6 +13,7 @@ import { ShowMoreButton } from '../ui/ShowMoreButton';
 import { inRange, type MonthRange } from '../../utils/budget/period';
 import { useUndoStore } from '../../store/useUndoStore';
 import { cashMovement, entryKindOf } from '../../utils/budget/transactionKinds';
+import { TRANSFER } from '../../utils/budget/transfers';
 import { splitParts } from '../../utils/budget/splits';
 
 interface TransactionListWidgetProps {
@@ -22,7 +23,7 @@ interface TransactionListWidgetProps {
 // Shared by row rendering and category sorting so a sort by "Category" orders
 // by the same visible label the user reads, not by the opaque categoryId.
 const resolveCategoryLabel = (tx: Transaction, categories: Record<string, Category>) =>
-  tx.splits?.length
+  tx.transfer ? 'Transfer' : tx.splits?.length
     ? `Split · ${tx.splits.length}`
     : tx.categoryId ? categories[tx.categoryId]?.name || 'Unknown' : 'Uncategorized';
 
@@ -32,6 +33,7 @@ export const TransactionListWidget: React.FC<TransactionListWidgetProps> = ({ ra
   const categoryGroups = useBudgetStore((state) => state.categoryGroups);
   const clearAllTransactions = useBudgetStore((state) => state.clearAllTransactions);
   const setTransactionsCategory = useBudgetStore((state) => state.setTransactionsCategory);
+  const setTransactionsTransfer = useBudgetStore((state) => state.setTransactionsTransfer);
   const deleteTransactions = useBudgetStore((state) => state.deleteTransactions);
   const addTransaction = useBudgetStore((state) => state.addTransaction);
   const offerUndo = useUndoStore((s) => s.offerUndo);
@@ -64,12 +66,14 @@ export const TransactionListWidget: React.FC<TransactionListWidgetProps> = ({ ra
     .filter(tx => inRange(tx.date, range))
     .filter(tx => {
       if (selectedCategoryId === '') return true;
+      if (selectedCategoryId === TRANSFER) return !!tx.transfer;
+      if (tx.transfer) return false;
       if (selectedCategoryId === 'uncategorized') return splitParts(tx).some(part => !part.categoryId);
       return splitParts(tx).some(part => part.categoryId === selectedCategoryId);
     })
     .filter(tx => {
       if (!needle) return true;
-      const categoryName = tx.categoryId ? categories[tx.categoryId]?.name ?? '' : '';
+      const categoryName = tx.transfer ? 'Transfer' : tx.categoryId ? categories[tx.categoryId]?.name ?? '' : '';
       const sliceNames = (tx.splits ?? [])
         .map((s) => (s.categoryId ? categories[s.categoryId]?.name ?? '' : ''))
         .join(' ');
@@ -169,6 +173,10 @@ export const TransactionListWidget: React.FC<TransactionListWidgetProps> = ({ ra
     const counts = new Map<string, number>();
     for (const tx of Object.values(transactions)) {
       if (!inRange(tx.date, range)) continue;
+      if (tx.transfer) {
+        counts.set(TRANSFER, (counts.get(TRANSFER) ?? 0) + 1);
+        continue;
+      }
       for (const part of splitParts(tx)) {
         const id = part.categoryId || 'uncategorized';
         counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -176,7 +184,7 @@ export const TransactionListWidget: React.FC<TransactionListWidgetProps> = ({ ra
     }
     return [...counts.entries()]
       .sort((x, y) => y[1] - x[1])
-      .map(([id]) => ({ id, label: id === 'uncategorized' ? 'Uncategorized' : categories[id]?.name ?? 'Unknown' }));
+      .map(([id]) => ({ id, label: id === TRANSFER ? 'Transfers' : id === 'uncategorized' ? 'Uncategorized' : categories[id]?.name ?? 'Unknown' }));
   })();
 
   const formatDay = (iso: string) =>
@@ -190,7 +198,7 @@ export const TransactionListWidget: React.FC<TransactionListWidgetProps> = ({ ra
   const toggleAll = () => setSelectedIds(allVisibleSelected ? [] : visibleIds);
 
   const getTransactionDisplay = (tx: Transaction) => ({
-    amountClass: cashMovement(tx) > 0 ? 'text-accent' : 'text-text-primary',
+    amountClass: tx.transfer ? 'text-text-secondary' : cashMovement(tx) > 0 ? 'text-accent' : 'text-text-primary',
     amountText: `${cashMovement(tx) > 0 ? '+' : ''}${formatMoney(cashMovement(tx))}`,
     categoryLabel: resolveCategoryLabel(tx, categories),
     badge: entryKindOf(tx) === 'refund-payment' ? 'Refunds & Payments' : tx.shared
@@ -229,6 +237,7 @@ export const TransactionListWidget: React.FC<TransactionListWidgetProps> = ({ ra
             options={[
               { value: '', label: 'All Categories' },
               { value: 'uncategorized', label: 'Uncategorized' },
+              { value: TRANSFER, label: 'Transfers' },
               ...Object.values(categories).map(c => ({ value: c.id, label: c.name })),
             ]}
           />
@@ -273,6 +282,19 @@ export const TransactionListWidget: React.FC<TransactionListWidgetProps> = ({ ra
             className="text-[13px] px-3 py-1.5 rounded-md bg-accent text-[var(--color-bg-primary)] font-medium disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Apply
+          </button>
+          <button
+            onClick={() => {
+              const rows = selected.map((id) => transactions[id]);
+              setTransactionsTransfer(selected, true);
+              setSelectedIds([]);
+              offerUndo(`Marked ${rows.length} transaction${rows.length === 1 ? '' : 's'} as transfers`, () => {
+                for (const tx of rows) addTransaction(tx);
+              });
+            }}
+            className="text-[13px] px-3 py-1.5 rounded-md border border-border text-text-primary hover:bg-bg-primary"
+          >
+            Mark as transfer
           </button>
           <button
             onClick={() => setConfirmBulkDeleteOpen(true)}
@@ -480,7 +502,7 @@ export const TransactionListWidget: React.FC<TransactionListWidgetProps> = ({ ra
               <section key={group.date} aria-label={formatDay(group.date)}>
                 <div className="flex justify-between px-3 py-1.5 text-[11.5px] uppercase tracking-wide text-text-secondary bg-bg-secondary border-y border-border">
                   <span>{formatDay(group.date)}</span>
-                  <span className="tabular-nums">{formatMoney(group.items.reduce((sum, tx) => sum + cashMovement(tx), 0))}</span>
+                  <span className="tabular-nums">{formatMoney(group.items.reduce((sum, tx) => sum + (tx.transfer ? 0 : cashMovement(tx)), 0))}</span>
                 </div>
                 {group.items.map((tx) => {
                   const { amountClass, amountText, categoryLabel, badge, tags, hasNote } = getTransactionDisplay(tx);

@@ -12,7 +12,8 @@ import type { ExclusionRule, ExclusionRuleDraft } from '../types/exclusionRules'
 import { validateExclusionDraft } from '../utils/budget/exclusionRules';
 import { applyImportExclusions } from '../utils/budget/applyImportExclusions';
 import { merchantKey } from '../utils/budget/merchant';
-import { guessCategory } from '../utils/autoCategorize';
+import { guessCategory, isTransferByRule } from '../utils/autoCategorize';
+import { TRANSFER } from '../utils/budget/transfers';
 
 interface TriageState {
   pendingTransactions: Record<string, TriageTransaction>;
@@ -51,6 +52,10 @@ interface TriageState {
    *  `learn`, it also remembers the merchant and files every other waiting row
    *  from that merchant. Returns every id it added. */
   categorizeAndAdd: (ids: string[], categoryId: string, options?: { learn?: boolean }) => string[];
+  /** Adds these rows to the budget as transfers, which count as neither income
+   *  nor spending. With `learn`, later imports of the same kind are filed the
+   *  same way, including ones that would otherwise be set aside. */
+  fileAsTransfers: (ids: string[], options?: { learn?: boolean }) => string[];
   /** Adds every waiting row a learned rule matches. Returns the ids added. */
   addRuleMatches: () => string[];
   /** Approves every row that is neither flagged as a duplicate nor held back by
@@ -111,6 +116,7 @@ export const useTriageStore = create<TriageState>()(
         if (!rows.length) return [];
         const { categories, categoryGroups } = useBudgetStore.getState();
         const valid = rows.filter(({ tx, categoryId }) => {
+          if (categoryId === TRANSFER) return !tx.exclusionMatches?.length;
           const filed = { ...tx, categoryId };
           return !tx.exclusionMatches?.length && hasValidPendingCategory(filed, categories, categoryGroups);
         });
@@ -119,7 +125,8 @@ export const useTriageStore = create<TriageState>()(
         useBudgetStore.setState((budget) => {
           const transactions = { ...budget.transactions };
           for (const { tx, categoryId } of valid) {
-            transactions[tx.id] = { id: tx.id, date: tx.date, amount: tx.amount, categoryId, description: tx.description, type: tx.type };
+            const base = { id: tx.id, date: tx.date, amount: tx.amount, description: tx.description, type: tx.type };
+            transactions[tx.id] = categoryId === TRANSFER ? { ...base, transfer: true } : { ...base, categoryId };
           }
           return { transactions };
         });
@@ -342,11 +349,29 @@ export const useTriageStore = create<TriageState>()(
         return added;
       },
 
+      fileAsTransfers: (ids, options) => {
+        const pending = get().pendingTransactions;
+        const rows = ids.map((id) => pending[id]).filter((tx): tx is TriageTransaction => !!tx);
+        const added = fileRows(rows.map((tx) => ({ tx, categoryId: TRANSFER })));
+        if ((options?.learn ?? true) && added.length) {
+          const filed = new Set(added);
+          const learned = Object.fromEntries(rows.filter((tx) => filed.has(tx.id)).map((tx) => [merchantKey(tx.description), TRANSFER]));
+          set((state) => ({ categoryRules: { ...state.categoryRules, ...learned } }));
+          added.push(...get().addRuleMatches());
+        }
+        return added;
+      },
+
       addRuleMatches: () => {
         const { categories, categoryGroups } = useBudgetStore.getState();
         const rules = get().categoryRules;
         const matches: Array<{ tx: TriageTransaction; categoryId: string }> = [];
         for (const tx of Object.values(get().pendingTransactions)) {
+          // The set-aside flag asks "is this a transfer?"; a transfer rule is the answer.
+          if (isPlainRow({ ...tx, flag: undefined }) && entryKindOf(tx) !== 'refund-payment' && isTransferByRule(tx.description, rules)) {
+            matches.push({ tx, categoryId: TRANSFER });
+            continue;
+          }
           if (!isPlainRow(tx) || entryKindOf(tx) === 'refund-payment') continue;
           const categoryId = guessCategory(tx.description, categories, rules);
           const category = categoryId ? categories[categoryId] : undefined;

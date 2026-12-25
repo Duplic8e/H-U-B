@@ -94,7 +94,7 @@ export const CashFlowWidget: React.FC<{ range: MonthRange }> = ({ range }) => {
   const incomeByCat = new Map<string, number>()
   const expenseByGroup = new Map<string, number>()
   for (const t of Object.values(transactions)) {
-    if (!inRange(t.date, range)) continue
+    if (t.transfer || !inRange(t.date, range)) continue
     if (t.type === 'income') {
       if (!countsAsIncome(t)) continue
       for (const part of splitParts(t)) {

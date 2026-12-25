@@ -44,6 +44,11 @@ export interface Transaction {
   shared?: { totalAmount: number; sharedWith: string };
   /** Income that pays back a shared bill; excluded from income totals. */
   reimbursement?: { from: string };
+  /** Moved between your own accounts or paid to your own card, so it counts as
+   *  neither income nor spending; `type` still says which way the money went. A
+   *  categoryId on a transfer is ignored. `false` means the user said this is
+   *  not a transfer, so it is not suggested again. */
+  transfer?: boolean;
   /** Category slices. When present the parent categoryId is only used for any
    *  amount the splits do not cover. Absent means the whole amount belongs to
    *  categoryId, which is how every transaction written before 0.9 behaves. */

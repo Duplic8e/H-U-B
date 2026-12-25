@@ -5,6 +5,7 @@ import { formatMoney } from '../planner/format'
 import { totalMonthlyBudget } from '../../store/budgetSelectors'
 import { inRange, isSingleMonth, monthKeyOf, monthsInRange, type MonthRange } from '../../utils/budget/period'
 import { annualTarget, elapsedMonthsInYear, isAnnual, setAsideExpected } from '../../utils/budget/cadence'
+import { countsAsExpense } from '../../utils/budget/sharedExpenses'
 import { splitParts } from '../../utils/budget/splits'
 import { billPace, isOverRow, PACE_LABELS, paceOf, type RowPace } from '../../utils/budget/pace'
 import { useBillIds } from '../../hooks/useBillIds'
@@ -28,7 +29,7 @@ export const BudgetProgressWidget: React.FC<{ range: MonthRange }> = ({ range })
   const monthFraction = isCurrentSingleMonth ? new Date().getDate() / daysInMonth : 1
 
   const txInRange = Object.values(transactions).filter(
-    (t) => t.type === 'expense' && inRange(t.date, range),
+    (t) => countsAsExpense(t) && inRange(t.date, range),
   )
   const spentByCategory = new Map<string, number>()
   for (const t of txInRange) {
@@ -60,7 +61,7 @@ export const BudgetProgressWidget: React.FC<{ range: MonthRange }> = ({ range })
   const yearRange: MonthRange = { from: `${year}-01`, to: range.to }
   const yearSpentByCategory = new Map<string, number>()
   for (const t of Object.values(transactions)) {
-    if (t.type === 'expense' && inRange(t.date, yearRange)) {
+    if (countsAsExpense(t) && inRange(t.date, yearRange)) {
       for (const part of splitParts(t)) {
         const key = part.categoryId ?? ''
         yearSpentByCategory.set(key, (yearSpentByCategory.get(key) ?? 0) + part.amount)

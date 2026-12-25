@@ -4,6 +4,7 @@
 import type { Category, Transaction } from '../../types/budget'
 import { isAnnual } from './cadence'
 import { detectRecurring, normalizeDescription } from './recurring'
+import { countsAsExpense } from './sharedExpenses'
 import { splitParts } from './splits'
 
 export type BillSetting = 'auto' | 'bill' | 'everyday'
@@ -26,7 +27,7 @@ export function detectBillCategories(transactions: Record<string, Transaction>, 
   const total = new Map<string, number>()
   const recurring = new Map<string, number>()
   for (const t of Object.values(transactions)) {
-    if (t.type !== 'expense') continue
+    if (!countsAsExpense(t)) continue
     const isRecurring = monthly.has(`expense:${normalizeDescription(t.description)}`)
     for (const part of splitParts(t)) {
       if (!part.categoryId) continue

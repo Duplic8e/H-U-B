@@ -6,7 +6,7 @@ import { forecastMonthEnd } from '../../utils/budget/cashFlowForecast';
 import { unpaidBillsThisMonth } from '../../utils/budget/cashPlan';
 import { useRecurringStore } from '../../store/useRecurringStore';
 import { formatMoney } from '../planner/format';
-import { countsAsIncome } from '../../utils/budget/sharedExpenses';
+import { countsAsExpense, countsAsIncome } from '../../utils/budget/sharedExpenses';
 import { inRange, isSingleMonth, monthKeyOf, type MonthRange } from '../../utils/budget/period';
 
 interface MonthlySummaryWidgetProps {
@@ -25,7 +25,7 @@ export const MonthlySummaryWidget: React.FC<MonthlySummaryWidgetProps> = ({ rang
     .reduce((sum, t) => sum + t.amount, 0);
 
   const totalExpense = thisMonthTransactions
-    .filter(t => t.type === 'expense')
+    .filter(t => countsAsExpense(t))
     .reduce((sum, t) => sum + t.amount, 0);
 
   const netChange = totalIncome - totalExpense;

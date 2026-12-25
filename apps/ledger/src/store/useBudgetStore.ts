@@ -11,6 +11,7 @@ import type {
 } from '../types/budget';
 import { monthlyEquivalent } from '../utils/budget/cadence';
 import { splitParts } from '../utils/budget/splits';
+import { countsAsExpense, countsAsIncome } from '../utils/budget/sharedExpenses';
 
 /** v1 -> v2: category groups gain a kind. Existing groups are classified by
  *  the old name heuristic once; from then on kind is explicit. */
@@ -95,6 +96,8 @@ interface BudgetState {
   updateTransaction: (id: string, updates: Partial<Transaction>) => void;
   deleteTransaction: (id: string) => void;
   setTransactionsCategory: (ids: string[], categoryId: string) => void;
+  /** Marks rows as moved between your own accounts, or as not (`false`). */
+  setTransactionsTransfer: (ids: string[], transfer: boolean) => void;
   deleteTransactions: (ids: string[]) => void;
   clearAllTransactions: () => void;
 
@@ -171,8 +174,15 @@ export const useBudgetStore = create<BudgetState>()(
           const next = { ...state.transactions };
           for (const id of ids) {
             if (!next[id]) continue;
-            next[id] = { ...next[id], categoryId };
+            // Choosing a category for a transfer says it was income or spending after all.
+            next[id] = { ...next[id], categoryId, ...(next[id].transfer ? { transfer: false } : {}) };
           }
+          return { transactions: next };
+        }),
+      setTransactionsTransfer: (ids, transfer) =>
+        set((state) => {
+          const next = { ...state.transactions };
+          for (const id of ids) if (next[id]) next[id] = { ...next[id], transfer };
           return { transactions: next };
         }),
       deleteTransactions: (ids) =>
@@ -313,14 +323,14 @@ export function getMonthlyBudgetStats(
   const perCategorySpent: Record<string, number> = {};
   Object.values(state.transactions).forEach((tx) => {
     if (!tx.date.startsWith(monthStr)) return;
-    if (tx.type === 'expense') {
+    if (countsAsExpense(tx)) {
       spent += tx.amount;
       for (const part of splitParts(tx)) {
         if (!part.categoryId) continue;
         perCategorySpent[part.categoryId] = (perCategorySpent[part.categoryId] ?? 0) + part.amount;
       }
-    } else if (tx.type === 'income') {
-      if (!tx.reimbursement) totalIncome += tx.amount;
+    } else if (countsAsIncome(tx)) {
+      totalIncome += tx.amount;
     }
   });
 
@@ -371,7 +381,7 @@ export function getMonthlyBudgetStats(
   let savingsSpent = 0;
   let hasUnclassified = false;
   Object.values(state.transactions).forEach((tx) => {
-    if (tx.type !== 'expense' || !tx.date.startsWith(monthStr)) return;
+    if (!countsAsExpense(tx) || !tx.date.startsWith(monthStr)) return;
     for (const part of splitParts(tx)) {
       const cat = part.categoryId ? state.categories[part.categoryId] : undefined;
       const group = cat ? state.categoryGroups[cat.groupId] : undefined;

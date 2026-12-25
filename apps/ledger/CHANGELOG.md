@@ -14,6 +14,9 @@ pre-1.0 beta.
 - Projected Net on Budgeting now counts unpaid bills, so it matches the Dashboard.
 
 ### Added
+- Transfers are their own type. Money moved between your own accounts, or paid to your own card, stays in the transaction list but counts as neither income nor spending in any total, chart, budget or forecast.
+- A one-tap clean-up for transfers already counted as both. When both sides of a transfer are found, Needs Attention says how many there are and how much they add to In and Out. Mark as Transfers fixes them all with Undo, and See Them lists every one first. A payment whose other side was never imported is left alone.
+- Transfers can be marked while categorizing (Transfer Between My Accounts, or Mark as Transfers for the ones set aside), when adding or editing a transaction, or in bulk on desktop. Ledger remembers them, so later imports file them without asking.
 - Cash Plan on Budgeting → Overview ties the sections together: salary from Compensation, less estimated tax, CPP and EI, less your ESPP contribution, gives take-home; recurring bills and the rest of your budget targets come out of that, leaving what is left over or short. One menu restates every line weekly, biweekly, monthly or yearly.
 - Recurring bills: add rent, phone, insurance or anything on a schedule in the Cash Plan, with an amount, how often, the day it is due and an optional budget category. A bill filed under a category is not counted a second time against that category's target.
 - Unpaid recurring bills now count in this month's Projected Net until a matching transaction is imported.

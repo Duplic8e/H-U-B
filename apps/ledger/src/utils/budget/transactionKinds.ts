@@ -3,6 +3,9 @@ import { round2 } from './splits';
 
 export type TransactionEntryKind = 'expense' | 'income' | 'refund-payment';
 
+/** What the add and edit form offers: every entry kind, plus a transfer. */
+export type TransactionFormKind = TransactionEntryKind | 'transfer';
+
 export function entryKindOf(tx: Pick<Transaction, 'type' | 'amount'>): TransactionEntryKind {
   return tx.type === 'expense' && tx.amount < 0 ? 'refund-payment' : tx.type;
 }
