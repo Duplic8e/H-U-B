@@ -113,8 +113,8 @@ await ctx.close();
 await page.goto(`${hub}french/`);
 await waitFor(async () => (await page.locator('.tile b').nth(1).innerText().catch(() => '0')) === '4', 'progress to restore');
 await shot(page, 'fr-6-restored-dark');
-await page.goto(hub);
-await waitFor(async () => (await page.locator('[data-status="french"]').getAttribute('data-tone')) === 'ok', 'French tile backed up');
+await page.goto(`${hub}#settings`);
+await waitFor(async () => /ago|just now/.test(await page.locator('[data-status="french"]').textContent()), 'French backup time');
 await ctx.close();
 
 await browser.close();

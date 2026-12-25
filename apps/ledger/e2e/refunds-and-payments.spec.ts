@@ -252,7 +252,7 @@ test('import treatment and undo preserve the original bank identity through reim
   await page.reload()
   await page.getByRole('tab', { name: 'Transactions', exact: true }).click()
   await page.locator('input[type=file]').setInputFiles(file)
-  await expect(page.getByRole('status').filter({ hasText: 'previously handled' })).toContainText('1 previously handled transaction skipped')
+  await expect(page.getByTestId('import-summary')).toContainText('1 skipped')
   expect(Object.keys((await budget(page)).transactions)).toEqual(Object.keys(after.transactions))
   expect(await page.evaluate(() => (Object.values(JSON.parse(localStorage.getItem('ledger-triage')!).state.importRecords)[0] as { original: unknown }).original)).toEqual((original as { original: unknown }).original)
 })

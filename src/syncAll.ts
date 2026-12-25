@@ -21,11 +21,12 @@ export async function syncAll(
   return results;
 }
 
-/** Opens an app in a hidden frame with ?hubsync, where it only syncs and posts its result back. */
-export function syncInFrame(app: HubApp, base: string, timeoutMs = 60_000): Promise<SyncResult> {
+/** Opens an app in a hidden frame, where it does one job without drawing anything and posts the result back (shared/hubRun.ts):
+ *  `hubsync` syncs it, `hubtoday` only refreshes its summary for Today. */
+export function runInFrame(app: HubApp, base: string, job: 'hubsync' | 'hubtoday', timeoutMs = 60_000): Promise<SyncResult> {
   return new Promise((resolve) => {
     const frame = document.createElement('iframe');
-    frame.title = `Syncing ${app.name}`;
+    frame.title = app.name;
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
     frame.className = 'sync-frame';
@@ -43,7 +44,7 @@ export function syncInFrame(app: HubApp, base: string, timeoutMs = 60_000): Prom
     };
     const timer = setTimeout(() => done({ ok: false, detail: `${app.name} did not answer. Open it to sync.` }), timeoutMs);
     window.addEventListener('message', onMessage);
-    frame.src = `${base}${app.id}/?hubsync=1`;
+    frame.src = `${base}${app.id}/?${job}=1`;
     document.body.appendChild(frame);
   });
 }

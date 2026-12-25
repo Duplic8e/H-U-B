@@ -68,10 +68,7 @@ await button.click();
 await page.getByText(/Syncing (Ledger|Torque|Lift|French|Pantry)…/).first().waitFor();
 await page.getByText('Everything is synced').waitFor({ timeout: 120000 });
 if (shots) await page.screenshot({ path: `${shots}/hub-sync-all.png` });
-for (const id of APPS) {
-  const status = page.locator(`[data-status="${id}"]`);
-  assert.equal(await status.textContent(), 'Synced just now', `${id} synced`);
-}
+for (const id of APPS) assert.ok(await page.evaluate((a) => localStorage.getItem(`hub-today:${a}`), id), `${id} left its summary for Today`);
 assert.equal(await page.locator('iframe').count(), 0, 'the hidden frames are gone');
 for (const id of ['torque', 'lift', 'french']) assert.ok(files.has(`${id}/data.json`), `${id} made its first backup without being opened`);
 
@@ -86,8 +83,7 @@ await page.goto(hub);
 await page.getByRole('button', { name: 'Sync all apps' }).click();
 await page.getByText('No app could sync').waitFor({ timeout: 400000 });
 if (shots) await page.screenshot({ path: `${shots}/hub-sync-all-failed.png` });
-for (const id of ['lift', 'french', 'pantry', 'ledger']) assert.equal(await page.locator(`[data-status="${id}"]`).textContent(), 'Needs attention', `${id} reports the refusal`);
-assert.match(await page.locator('[data-status="pantry"]').getAttribute('title'), /token/);
+assert.match(await page.locator('.problem').textContent(), /token/, 'and says why');
 
 await browser.close();
 assert.deepEqual(errors.filter((e) => !/401|Bad credentials|refused the Hub token|GitHub refused/i.test(e)), []);

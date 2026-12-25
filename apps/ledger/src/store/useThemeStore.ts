@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { STORAGE_KEYS } from './storageKeys'
+import { hubTheme, onThemeChange, saveTheme } from '../../../../shared/theme'
 
 /** The palette actually painted: the value of `data-theme` on <html>. */
 export type AppTheme = 'light' | 'dark'
@@ -52,7 +53,11 @@ export const useThemeStore = create<ThemeState>()(
     (set) => ({
       preference: 'system',
       theme: resolve('system'),
-      setPreference: (preference) => set({ preference, theme: resolve(preference) }),
+      setPreference: (preference) => {
+        // Inside the Hub there is one setting for every app, so a choice made here is the Hub's too.
+        if (import.meta.env.VITE_HUB_URL) saveTheme(preference)
+        set({ preference, theme: resolve(preference) })
+      },
       setTheme: (theme) => set({ preference: theme, theme }),
     }),
     {
@@ -70,7 +75,8 @@ export const useThemeStore = create<ThemeState>()(
       },
       merge: (persisted, current) => {
         const raw = (persisted as { preference?: unknown } | undefined)?.preference
-        const preference: ThemePreference = raw === 'light' || raw === 'dark' || raw === 'system' ? raw : 'system'
+        const own: ThemePreference = raw === 'light' || raw === 'dark' || raw === 'system' ? raw : 'system'
+        const preference = hubTheme() ?? own
         return { ...current, preference, theme: resolve(preference) }
       },
     }
@@ -78,12 +84,14 @@ export const useThemeStore = create<ThemeState>()(
 )
 
 // Follow the device when it switches between Light and Dark (including the
-// automatic sunset switch) while the app is open.
-if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-  const media = window.matchMedia(DARK_QUERY)
-  const onChange = () => {
-    const { preference } = useThemeStore.getState()
-    if (preference === 'system') useThemeStore.setState({ theme: systemTheme() })
-  }
-  if (typeof media.addEventListener === 'function') media.addEventListener('change', onChange)
+// automatic sunset switch), and the Hub when its setting changes, while the app is open.
+if (typeof window !== 'undefined') {
+  onThemeChange(() => {
+    const current = useThemeStore.getState()
+    const preference = hubTheme() ?? current.preference
+    if (preference === current.preference && resolve(preference) === current.theme) return
+    // Read again rather than set: setting would save to Ledger's own data, which cloud sync would then see as
+    // a change made here, and on a new phone as data that conflicts with the backup.
+    void useThemeStore.persist.rehydrate()
+  })
 }

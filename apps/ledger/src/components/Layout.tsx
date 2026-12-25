@@ -28,6 +28,13 @@ const WhatsNewModal = React.lazy(() => import('./ui/WhatsNewModal').then((m) => 
 // Settings brings the backup, Drive and Hub sync controls with it, none of which first paint needs.
 const SettingsSheet = React.lazy(() => import('./settings/SettingsSheet').then((m) => ({ default: m.SettingsSheet })))
 
+/** The same labelled button, at the same place, as every other app in the Hub (shared/hub-button.css). */
+const HubButton: React.FC<{ href: string }> = ({ href }) => (
+  <a className="hub-btn" href={href} aria-label="Back to Hub">
+    {/* The smallest phones keep the icon and give the word's room to the page title. */}
+    <LayoutGrid aria-hidden="true" /><span className="max-[359px]:sr-only">Hub</span>
+  </a>
+)
 
 export const Layout: React.FC = () => {
   const location = useLocation()
@@ -193,19 +200,10 @@ export const Layout: React.FC = () => {
           style={{ background: 'linear-gradient(to bottom, transparent 0px, var(--border-color) 150px)' }}
         />
         <div>
+          {HUB_URL && <div className="px-6 pt-5 -mb-2"><HubButton href={HUB_URL} /></div>}
           <div className="p-6 pb-3 flex items-center gap-2.5">
             <LedgerMark size={26} className="text-accent shrink-0" />
             <span className="text-2xl font-bold tracking-tighter text-accent font-display">Ledger</span>
-            {HUB_URL && (
-              <a
-                href={HUB_URL}
-                aria-label="Back to Hub"
-                title="Back to Hub"
-                className="ml-auto flex items-center justify-center w-8 h-8 rounded-md text-text-secondary hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </a>
-            )}
           </div>
 
           <div className="px-4">
@@ -295,29 +293,21 @@ export const Layout: React.FC = () => {
           // iOS large-title bar: sits below the status bar and Dynamic Island.
           style={{ paddingTop: 'var(--safe-top)', boxSizing: 'content-box' }}
         >
+          {HUB_URL && <HubButton href={HUB_URL} />}
           {/* Hidden by the rule in src/index.css while a page fills the slot:
               the page title takes the brand's place, and at 320px the mark,
-              a title like "Compensation" and three 44px buttons do not fit
-              on one line together. */}
+              a title like "Compensation", the Hub button and three 44px
+              buttons do not fit on one line together. */}
           <span data-topbar-brand className="flex items-center gap-2 shrink-0">
             <LedgerMark size={24} className="text-accent shrink-0" />
-            <span className="text-[28px] font-bold tracking-tight text-text-primary font-display">Ledger</span>
+            <span className="text-[clamp(17px,5.4vw,22px)] font-bold tracking-tight text-text-primary font-display">Ledger</span>
           </span>
           <div ref={setTopBarSlot} data-topbar-slot className="flex-1 min-w-0 flex items-center gap-2" />
-          {HUB_URL && (
-            <a
-              href={HUB_URL}
-              aria-label="Back to Hub"
-              className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full text-accent transition-opacity active:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-            >
-              <LayoutGrid className="w-[22px] h-[22px]" />
-            </a>
-          )}
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
             aria-label="Search"
-            className={`${HUB_URL ? '-ml-2 ' : ''}flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full text-accent transition-opacity active:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent`}
+            className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full text-accent transition-opacity active:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             <Search className="w-[22px] h-[22px]" />
           </button>

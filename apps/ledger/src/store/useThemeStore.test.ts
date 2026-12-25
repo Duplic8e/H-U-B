@@ -35,4 +35,18 @@ describe('useThemeStore', () => {
       expect(['light', 'dark']).toContain(useThemeStore.getState().theme)
     }
   })
+
+  it('follows the theme picked in the Hub, over its own', async () => {
+    localStorage.setItem('financial-dashboard-theme', JSON.stringify({ state: { preference: 'light' }, version: 2 }))
+    localStorage.setItem('hub-theme', 'dark')
+    await useThemeStore.persist.rehydrate()
+    expect(useThemeStore.getState()).toMatchObject({ preference: 'dark', theme: 'dark' })
+
+    localStorage.setItem('hub-theme', 'light')
+    localStorage.removeItem('financial-dashboard-theme')
+    window.dispatchEvent(new Event('storage'))
+    expect(useThemeStore.getState()).toMatchObject({ preference: 'light', theme: 'light' })
+    // Following is not a change to Ledger's data, which sync would upload or call a conflict.
+    expect(localStorage.getItem('financial-dashboard-theme')).toBeNull()
+  })
 })

@@ -120,9 +120,53 @@ await waitFor(() => files.has('torque/data.json') && remote('torque/data.json').
 
 await page.goto(hub);
 // Ledger and Torque are backed up; Lift, French and Pantry, not opened in this test, are still waiting.
-await page.getByText('Open Lift and French and Pantry once').waitFor();
-assert.equal(await page.locator('.app-status[data-tone="ok"]').count(), 2, 'both used tiles show a backup time');
+await page.getByText('Lift, French and Pantry not backed up yet').waitFor();
+assert.equal(await page.locator('.problem').count(), 0, 'no warning while backups work');
 await shot(page, '5-hub-on');
+
+// Today: every app leaves a summary, the unopened ones through a hidden frame, and only what matters is shown.
+const summary = (app) => page.evaluate((a) => JSON.parse(localStorage.getItem(`hub-today:${a}`)), app);
+for (const app of ['ledger', 'torque', 'lift', 'french', 'pantry']) await waitFor(() => summary(app), `the ${app} summary`);
+await waitFor(async () => (await page.locator('iframe').count()) === 0, 'the hidden frames to go');
+const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+await page.evaluate(({ soon, past }) => {
+  const save = (app, data) => localStorage.setItem(`hub-today:${app}`, JSON.stringify({ version: 1, data }));
+  save('ledger', { toCategorize: 4, bills: [{ name: 'Rent', amount: 1500, date: soon }] });
+  save('pantry', { expiring: [{ name: 'Milk', date: past }] });
+}, { soon: day(1), past: day(-1) });
+await page.reload();
+await page.getByRole('link', { name: /Due tomorrow: Rent \$1,500/ }).waitFor();
+await page.getByRole('link', { name: /Expired: Milk/ }).waitFor();
+await shot(page, '5b-today');
+await page.getByRole('link', { name: /4 transactions to categorize/ }).click();
+await page.waitForURL(/\/ledger\/#\/budget\/categorize/);
+
+// Quick actions open the thing itself.
+await page.goto(hub);
+await page.getByRole('link', { name: 'Add expense' }).click();
+await page.getByRole('dialog').getByRole('button', { name: 'Add Transaction' }).waitFor();
+await page.goto(hub);
+await page.getByRole('link', { name: 'Update odometer' }).click();
+await page.getByRole('dialog', { name: 'Update odometer' }).waitFor();
+
+// Tiles can be moved and hidden, and stay that way. A hidden app takes its cards and actions with it.
+await page.goto(hub);
+await page.getByRole('button', { name: 'Edit' }).click();
+await page.getByRole('button', { name: 'Move Torque up' }).click();
+await page.getByRole('switch', { name: 'Show Pantry' }).click();
+await page.getByRole('button', { name: 'Done' }).click();
+await page.reload();
+assert.deepEqual(await page.locator('.app-tile').allInnerTexts(), ['Torque', 'Ledger', 'Lift', 'French']);
+assert.equal(await page.getByRole('link', { name: /Milk|Scan food/ }).count(), 0, 'Pantry is hidden everywhere');
+
+// One theme for everything.
+await page.getByRole('link', { name: 'Settings' }).click();
+await page.getByRole('radio', { name: 'Dark' }).click();
+for (const path of ['', 'ledger/', 'torque/', 'lift/', 'french/', 'pantry/']) {
+  await page.goto(`${hub}${path}`);
+  await page.waitForLoadState('networkidle');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark', `${path || 'the Hub'} is dark`);
+}
 await ctx.close();
 
 // ---- the app was deleted from the home screen: brand new storage ----

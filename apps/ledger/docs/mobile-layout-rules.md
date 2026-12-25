@@ -12,7 +12,8 @@ names the `desktop:` prefix marks desktop-only styles.
 
 Pages render their header through `PageHeader` (`src/components/ui/PageHeader.tsx`).
 On a phone the title and the one main action (`phoneAction`, a `TopBarAction`)
-move into the top bar, replacing the Ledger mark. Subtitles are desktop only.
+move into the top bar, replacing the Ledger mark. Inside the Hub, the labelled Hub
+button comes first, at the left, as in every other app. Subtitles are desktop only.
 The page's `<h1>` stays in `<main>`, visually hidden, so the outline and skip
 link do not change. The phone action is a soft tinted circle (a 34px visual in a
 44px hit area) and keeps the desktop button's accessible name.

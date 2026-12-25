@@ -139,9 +139,8 @@ await waitFor(() => files.has('lift/data.json') && remote().workouts.length === 
 assert(!files.get('lift/data.json').bytes.toString().includes(TOKEN), 'token never uploaded');
 
 // The Hub shows Lift's backup.
-await page.goto(hub);
-await page.getByRole('link', { name: /^Lift/ }).waitFor();
-await waitFor(async () => (await page.locator('[data-status="lift"]').getAttribute('data-tone')) === 'ok', 'Lift tile backed up');
+await page.goto(`${hub}#settings`);
+await waitFor(async () => /ago|just now/.test(await page.locator('[data-status="lift"]').textContent()), 'Lift backup time');
 await shot(page, 'lift-6-hub');
 await ctx.close();
 

@@ -2,14 +2,14 @@ name: Ledger checks
 
 # Ledger's full quality gate: eslint, the unit suite, a production build, the
 # three bundle and type-scale guards, and the Playwright browser suite across
-# five viewport projects. It runs whenever Ledger changes. It does not block
+# five viewport projects. It runs whenever Ledger or the shared code changes. It does not block
 # the deploy, which runs Ledger's unit tests on its own.
 on:
   push:
     branches: [main]
-    paths: ['apps/ledger/**', '.github/workflows/ledger-checks.yml']
+    paths: ['apps/ledger/**', 'shared/**', '.github/workflows/ledger-checks.yml']
   pull_request:
-    paths: ['apps/ledger/**', '.github/workflows/ledger-checks.yml']
+    paths: ['apps/ledger/**', 'shared/**', '.github/workflows/ledger-checks.yml']
   workflow_dispatch:
 
 permissions:

@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { liveQuery } from 'dexie';
+import { HUB_URL } from '../sync/sync';
 import { useState } from 'preact/hooks';
 
 /** Subscribes to a Dexie query; `undefined` until the first result. Re-runs when `deps` change. */
@@ -43,17 +44,24 @@ export function Icon({ name, class: cls = 'ico' }: { name: keyof typeof PATHS; c
   return <svg viewBox="0 0 24 24" class={cls} aria-hidden="true">{PATHS[name]}</svg>;
 }
 
+/** The way back to the Hub, at the top left of every main screen. Shown only in the Hub build. */
+function HubButton() {
+  if (!HUB_URL) return null;
+  return <a class="hub-btn" href={HUB_URL} aria-label="Back to Hub"><Icon name="hub" class="" />Hub</a>;
+}
+
 export function Header({ title, back, actions }: { title: string; back?: { href?: string; label: string; onClick?: () => void }; actions?: ComponentChildren }) {
   return (
     <header class="header">
       {back && (
-        <div class="header-inner" style={{ paddingBottom: 0, minHeight: 44 }}>
+        <div class="header-inner back-row">
           {back.href
             ? <a class="back" href={back.href}><Icon name="back" />{back.label}</a>
             : <button type="button" class="back" onClick={back.onClick}><Icon name="back" />{back.label}</button>}
         </div>
       )}
-      <div class="header-inner" style={back ? { paddingTop: 0 } : undefined}>
+      <div class="header-inner">
+        {!back && <HubButton />}
         <h1>{title}</h1>
         {actions}
       </div>

@@ -3,12 +3,14 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { hubShared } from '../../shared/vite'
 
 // The standalone site lives at /ledger/. The Hub build serves Ledger from a
 // sub-path of its own site and passes that path in BASE_PATH.
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/ledger/',
   plugins: [
+    hubShared(),
     react(),
     tailwindcss(),
     VitePWA({

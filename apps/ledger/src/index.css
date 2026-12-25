@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../../../shared/hub-button.css";
 
 @theme {
   --color-bg-primary: var(--bg-primary);
@@ -183,7 +184,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .themed-card {
   background-color: var(--card-bg);
-  border-radius: 14px;
+  border-radius: 16px;
   /* A theme may layer a gradient over its flat fill. `background-color`
      cannot hold one, so a gradient assigned to --card-bg alone would be an
      invalid background-color and silently drop the card's fill entirely.

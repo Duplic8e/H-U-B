@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { APPS } from '../src/apps';
-import { syncAll, syncInFrame } from '../src/syncAll';
+import { syncAll, runInFrame } from '../src/syncAll';
 
 describe('sync all', () => {
   it('syncs each app one after another and reports each', async () => {
@@ -26,7 +26,7 @@ describe('syncing an app in a hidden frame', () => {
   const pantry = APPS.find((a) => a.id === 'pantry')!;
 
   it('opens the app in sync-only mode and takes the result from that frame only', async () => {
-    const pending = syncInFrame(pantry, '/H-U-B/');
+    const pending = runInFrame(pantry, '/H-U-B/', 'hubsync');
     const frame = document.querySelector('iframe')!;
     expect(frame.getAttribute('src')).toBe('/H-U-B/pantry/?hubsync=1');
     // Messages from elsewhere, or about another app, are ignored.
@@ -41,7 +41,7 @@ describe('syncing an app in a hidden frame', () => {
 
   it('gives up on an app that never answers', async () => {
     vi.useFakeTimers();
-    const pending = syncInFrame(pantry, '/H-U-B/', 1000);
+    const pending = runInFrame(pantry, '/H-U-B/', 'hubsync', 1000);
     vi.advanceTimersByTime(1001);
     expect(await pending).toEqual({ ok: false, detail: 'Pantry did not answer. Open it to sync.' });
     expect(document.querySelector('iframe')).toBeNull();

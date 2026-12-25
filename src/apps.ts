@@ -1,5 +1,5 @@
 /**
- * Every helper the Hub serves. Each lives in this repo under apps/<id>. To add one: add an
+ * Every app the Hub serves. Each lives in this repo under apps/<id>. To add one: add an
  * entry here, then add its build to .github/workflows/deploy.yml. The app is served at
  * `<hub>/<id>/`, and keeps its cloud data under `<id>/` in the data repo.
  */
@@ -7,7 +7,6 @@ export interface HubApp {
   /** URL segment and data-repo folder. Lowercase, no slashes. */
   id: string;
   name: string;
-  tagline: string;
   /** Main file the app writes to the data repo, used for "last backed up". */
   dataFile: string;
   /** Tile accent. */
@@ -22,7 +21,6 @@ export const APPS: HubApp[] = [
   {
     id: 'ledger',
     name: 'Ledger',
-    tagline: 'Budget, investments and planning',
     dataFile: 'ledger/data.json',
     color: '#34c759',
     gradient: ['#3ddc6b', '#1f9e47'],
@@ -31,7 +29,6 @@ export const APPS: HubApp[] = [
   {
     id: 'torque',
     name: 'Torque',
-    tagline: 'Car maintenance and service history',
     dataFile: 'torque/data.json',
     color: '#ff9f0a',
     gradient: ['#ffb340', '#ff7a00'],
@@ -40,7 +37,6 @@ export const APPS: HubApp[] = [
   {
     id: 'lift',
     name: 'Lift',
-    tagline: 'Gym workouts, records and progress',
     dataFile: 'lift/data.json',
     color: '#ff3b30',
     gradient: ['#ff5e6c', '#d70015'],
@@ -49,7 +45,6 @@ export const APPS: HubApp[] = [
   {
     id: 'french',
     name: 'French',
-    tagline: 'Vocabulary with spaced repetition',
     dataFile: 'french/data.json',
     color: '#3478f6',
     gradient: ['#4f8cff', '#1f4fd8'],
@@ -58,7 +53,6 @@ export const APPS: HubApp[] = [
   {
     id: 'pantry',
     name: 'Pantry',
-    tagline: 'Scan barcodes to track food at home',
     dataFile: 'pantry/data.json',
     color: '#30b0c7',
     gradient: ['#4fd0de', '#00798a'],

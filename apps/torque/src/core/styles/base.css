@@ -10,7 +10,8 @@ body {
   height: 100%;
   background: var(--color-bg);
   color: var(--color-text);
-  font-family: var(--font-sans);
+  font-family: var(--font);
+  letter-spacing: -0.01em;
   font-size: var(--font-size-body);
   line-height: 1.4;
   -webkit-text-size-adjust: 100%;
@@ -24,8 +25,6 @@ body {
   height: 100dvh;
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
-  /* a faint glow behind the cluster, as if the dash lights were on */
-  background: radial-gradient(120% 60% at 50% 0%, #17212a 0%, var(--color-bg) 60%);
 }
 
 button,
@@ -54,8 +53,9 @@ textarea {
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: calc(var(--safe-top) + var(--space-4)) var(--space-4) var(--space-2);
+  gap: 10px;
+  min-height: 52px;
+  padding: calc(var(--safe-top) + 6px) 12px 6px;
 }
 
 .app-header h1 {
@@ -63,30 +63,16 @@ textarea {
   min-width: 0;
 }
 
-/* Only rendered in the Hub build. 44px keeps it a comfortable tap target. */
-.hub-link {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: -8px -10px -8px 0;
-  border-radius: 12px;
-  color: inherit;
-  opacity: 0.75;
-}
-
-.hub-link:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
 .app-header h1 {
   margin: 0;
-  font-size: var(--font-size-title);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .app-main {
@@ -106,19 +92,18 @@ textarea {
 .card {
   background: var(--color-surface);
   border-radius: var(--radius-group);
-  box-shadow: var(--bezel-highlight);
   padding: var(--space-4);
 }
 
-/* tab bar: translucent glass with a Soul Red needle dot on the active tab */
+/* tab bar: the shared translucent bar */
 .tabbar {
   flex: none;
   display: flex;
   position: relative;
   z-index: 10;
-  background: rgb(14 19 23 / 0.82);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  background: var(--bar);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
   border-top: var(--hairline);
   padding-bottom: var(--safe-bottom);
 }
@@ -129,10 +114,11 @@ textarea {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 3px;
+  padding-top: 6px;
   min-height: var(--tabbar-height);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   text-decoration: none;
   color: var(--color-text-muted);
@@ -140,27 +126,15 @@ textarea {
 }
 
 .tabbar a[aria-current='page'] {
-  color: var(--color-text);
-}
-
-.tabbar a[aria-current='page']::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  box-shadow: 0 0 8px var(--color-accent);
+  color: var(--accent);
 }
 
 .tabbar svg {
   width: 24px;
   height: 24px;
-  margin-top: 6px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.75;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -178,11 +152,9 @@ textarea {
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  background: rgb(28 37 45 / 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-radius: 16px;
-  box-shadow: var(--bezel-highlight), 0 10px 30px rgb(0 0 0 / 0.45);
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
   animation: toast-in var(--motion-base) var(--ease-out);
 }
 
