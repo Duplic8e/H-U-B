@@ -4,15 +4,15 @@ import { NumberInput } from '../ui/NumberInput'
 import { ThemedSelect } from '../ui/ThemedSelect'
 import { ThemedDatePicker } from '../ui/ThemedDatePicker'
 import { formatMoney, formatMoneyWithCents } from '../planner/format'
-import type { TransactionEntryKind } from '../../utils/budget/transactionKinds'
+import type { TransactionFormKind } from '../../utils/budget/transactionKinds'
 import type { TransactionSplit } from '../../types/budget'
 
 /** Everything the phone form shows and changes. TransactionForm owns the state and the
  *  save logic, so this layout and the desktop one cannot disagree about either. */
 export interface TransactionFormMobileProps {
   editing: boolean
-  type: TransactionEntryKind
-  onTypeChange: (kind: TransactionEntryKind) => void
+  type: TransactionFormKind
+  onTypeChange: (kind: TransactionFormKind) => void
   showRefundOption: boolean
   validationError: string | null
   /** The Refunds & Payments explanation and settlement checkbox, or null. */
@@ -94,6 +94,8 @@ const TypeSeg: React.FC<TransactionFormMobileProps> = ({ type, onTypeChange, sho
       <button type="button" aria-pressed={type === 'refund-payment'} onClick={() => onTypeChange('refund-payment')}
         className={`min-h-[44px] rounded-xl border border-border text-[14px] font-medium ${type === 'refund-payment' ? 'bg-bg-primary text-accent' : 'bg-bg-secondary text-text-secondary'}`}>Refunds &amp; Payments</button>
     )}
+    <button type="button" aria-pressed={type === 'transfer'} onClick={() => onTypeChange('transfer')}
+      className={`min-h-[44px] rounded-xl border border-border text-[14px] font-medium ${type === 'transfer' ? 'bg-bg-primary text-accent' : 'bg-bg-secondary text-text-secondary'}`}>Transfer</button>
   </div>
 )
 
@@ -208,8 +210,8 @@ type DetailsTab = 'shared' | 'split' | 'tags'
 export const TransactionFormMobile: React.FC<TransactionFormMobileProps> = (p) => {
   const [tab, setTab] = useState<DetailsTab | null>(null)
   const tabs: [DetailsTab, string][] = [
-    ...(p.type === 'refund-payment' ? [] : [['shared', p.type === 'income' ? 'Reimbursement' : 'Shared Bill'] as [DetailsTab, string]]),
-    ['split', 'Split'],
+    ...(p.type === 'refund-payment' || p.type === 'transfer' ? [] : [['shared', p.type === 'income' ? 'Reimbursement' : 'Shared Bill'] as [DetailsTab, string]]),
+    ...(p.type === 'transfer' ? [] : [['split', 'Split'] as [DetailsTab, string]]),
     ['tags', 'Tags & Note'],
   ]
   // Switching to Refunds & Payments removes the Shared Bill tab, so a stale selection shows nothing.
@@ -233,7 +235,7 @@ export const TransactionFormMobile: React.FC<TransactionFormMobileProps> = (p) =
       </div>
       {p.amountHint}
       {p.amountError && <p id="tx-amount-error" role="alert" className="text-[12px] text-error -mt-2">{p.amountError}</p>}
-      <Lab label="Category"><ThemedSelect ariaLabel="Category" value={p.category} onChange={p.onCategoryChange} className={ctl} options={p.categoryOptions} /></Lab>
+      {p.type !== 'transfer' && <Lab label="Category"><ThemedSelect ariaLabel="Category" value={p.category} onChange={p.onCategoryChange} className={ctl} options={p.categoryOptions} /></Lab>}
       <Lab label="Description (Optional)" htmlFor="tx-description">
         <div className={box}>
           <input id="tx-description" type="text" value={p.description} onChange={(e) => p.onDescriptionChange(e.target.value)} placeholder="e.g. Groceries" className={inputCls} />

@@ -37,6 +37,7 @@ function median(values: number[]): number {
 export function detectRecurring(transactions: Record<string, Transaction>): RecurringItem[] {
   const groups = new Map<string, Transaction[]>()
   for (const t of Object.values(transactions)) {
+    if (t.transfer) continue
     const norm = normalizeDescription(t.description)
     if (!norm) continue
     const key = `${t.type}:${norm}`

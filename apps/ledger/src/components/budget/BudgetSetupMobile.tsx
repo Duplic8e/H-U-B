@@ -5,7 +5,7 @@ import { totalMonthlyBudget } from '../../store/budgetSelectors';
 import { useUndoStore } from '../../store/useUndoStore';
 import { formatMoney, formatMoneyWithCents } from '../planner/format';
 import { categoryExpenseBreakdown } from '../../utils/budget/categoryStats';
-import { countsAsIncome } from '../../utils/budget/sharedExpenses';
+import { countsAsExpense, countsAsIncome } from '../../utils/budget/sharedExpenses';
 import { cadenceOf, monthlyEquivalent } from '../../utils/budget/cadence';
 import { CategoryOptionsButton } from './CategoryOptionsSheet';
 import { isBillCategory } from '../../utils/budget/bills';
@@ -65,7 +65,7 @@ export const BudgetSetupMobile: React.FC<Props> = ({ selectedMonth }) => {
   const [year, month] = selectedMonth.split('-').map(Number);
   const stats = getMonthlyBudgetStats(state, year, month - 1);
   const monthTx = Object.values(transactions).filter((t) => t.date.startsWith(selectedMonth));
-  const expenses = monthTx.filter((t) => t.type === 'expense');
+  const expenses = monthTx.filter((t) => countsAsExpense(t));
   const income = monthTx.filter((t) => countsAsIncome(t));
   const monthReallocs = Object.values(reallocations).filter((r) => r.date.startsWith(selectedMonth));
 

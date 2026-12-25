@@ -2,7 +2,7 @@ import { useBudgetStore } from '../../store/useBudgetStore'
 import { useRecurringStore } from '../../store/useRecurringStore'
 import { unpaidBillsThisMonth } from '../../utils/budget/cashPlan'
 import { incomeExpenseSeries, savingsRate, totalMonthlyBudget } from '../../store/budgetSelectors'
-import { countsAsIncome, iouBalances } from '../../utils/budget/sharedExpenses'
+import { countsAsExpense, countsAsIncome, iouBalances } from '../../utils/budget/sharedExpenses'
 import { inRange, isSingleMonth, monthKeyOf, monthsInRange, type MonthRange } from '../../utils/budget/period'
 import { splitParts } from '../../utils/budget/splits'
 import { annualTarget, elapsedMonthsInYear, isAnnual, setAsideExpected } from '../../utils/budget/cadence'
@@ -23,7 +23,7 @@ export function useBudgetOverview(range: MonthRange) {
 
   const inPeriod = Object.values(transactions).filter((t) => inRange(t.date, range))
   const incomeTx = inPeriod.filter((t) => countsAsIncome(t))
-  const expenseTx = inPeriod.filter((t) => t.type === 'expense')
+  const expenseTx = inPeriod.filter((t) => countsAsExpense(t))
   const income = incomeTx.reduce((s, t) => s + t.amount, 0)
   const expense = expenseTx.reduce((s, t) => s + t.amount, 0)
 
@@ -65,7 +65,7 @@ export function useBudgetOverview(range: MonthRange) {
   const yearRange: MonthRange = { from: `${y}-01`, to: range.to }
   const yearSpent = new Map<string, number>()
   for (const t of Object.values(transactions)) {
-    if (t.type !== 'expense' || !inRange(t.date, yearRange)) continue
+    if (!countsAsExpense(t) || !inRange(t.date, yearRange)) continue
     for (const p of splitParts(t)) yearSpent.set(p.categoryId ?? '', (yearSpent.get(p.categoryId ?? '') ?? 0) + p.amount)
   }
   const elapsed = elapsedMonthsInYear(y, new Date(y, m - 1, 1))

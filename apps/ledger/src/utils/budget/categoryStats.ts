@@ -2,6 +2,7 @@
 // average of completed months). Thresholds exported for UI copy.
 
 import type { Category, Transaction } from '../../types/budget'
+import { countsAsExpense } from './sharedExpenses'
 import { amountForCategory, round2, splitParts } from './splits'
 
 export function categoryExpenseBreakdown(
@@ -9,7 +10,7 @@ export function categoryExpenseBreakdown(
 ): { purchases: number; offsets: number; net: number } {
   let purchases = 0, offsets = 0
   for (const tx of Object.values(transactions)) {
-    if (tx.type !== 'expense' || !tx.date.startsWith(month)) continue
+    if (!countsAsExpense(tx) || !tx.date.startsWith(month)) continue
     for (const part of splitParts(tx)) {
       if (part.categoryId !== categoryId) continue
       if (part.amount >= 0) purchases += part.amount
@@ -28,7 +29,7 @@ export function categoryMonthlyTotal(
   month: string,
 ): number {
   return Object.values(transactions)
-    .filter((t) => t.type === 'expense' && t.date.startsWith(month))
+    .filter((t) => countsAsExpense(t) && t.date.startsWith(month))
     .reduce((s, t) => s + amountForCategory(t, categoryId), 0)
 }
 

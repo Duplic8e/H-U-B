@@ -11,6 +11,7 @@ import { formatMoneyWithCents } from '../components/planner/format'
 import { NewCategorySheet } from '../components/budget/CategoryEditSheets'
 import type { Category, CategoryGroup } from '../types/budget'
 import type { TriageTransaction } from '../types/triage'
+import { TRANSFER } from '../utils/budget/transfers'
 import { STORAGE_KEYS } from '../store/storageKeys'
 
 type Window = '3m' | 'all'
@@ -76,7 +77,8 @@ const CategorySelect: React.FC<{
           </optgroup>
         ))}
         <option value={NEW_CATEGORY}>+ New category…</option>
-        {allowIgnore && <option value={IGNORE}>Not spending (transfer, payment…)</option>}
+        <option value={TRANSFER}>Transfer between my accounts</option>
+        {allowIgnore && <option value={IGNORE}>Not spending, leave out</option>}
       </select>
       <button
         type="button"
@@ -124,11 +126,13 @@ export const Categorize: React.FC = () => {
     const rulesBefore = before.categoryRules
     const rows = Object.values(before.pendingTransactions)
     const offer = captureTriageUndo({ pendingIds: rows.map((tx) => tx.id), recordIds: rows.flatMap((tx) => (tx.importRecordId ? [tx.importRecordId] : [])) })
-    const added = useTriageStore.getState().categorizeAndAdd(ids, categoryId, { learn })
+    const added = categoryId === TRANSFER
+      ? useTriageStore.getState().fileAsTransfers(ids, { learn })
+      : useTriageStore.getState().categorizeAndAdd(ids, categoryId, { learn })
     if (!added.length) return
     setFiledThisVisit((n) => n + added.length)
     const extra = added.length - ids.filter((id) => added.includes(id)).length
-    const label = `Filed ${what} as ${useBudgetStore.getState().categories[categoryId]?.name ?? 'that category'}${extra > 0 ? `, plus ${extra} more from the same store` : ''}`
+    const label = `Filed ${what} as ${categoryId === TRANSFER ? 'transfers' : useBudgetStore.getState().categories[categoryId]?.name ?? 'that category'}${extra > 0 ? `, plus ${extra} more from the same store` : ''}`
     offer(label)
     const restore = useUndoStore.getState().pending!.undo
     useUndoStore.getState().offerUndo(label, () => {
@@ -217,11 +221,23 @@ export const Categorize: React.FC = () => {
                 type="button"
                 onClick={() => {
                   const ids = pending.filter((tx) => tx.flag && !tx.duplicate).map((tx) => tx.id)
+                  file(ids, TRANSFER, true, `${ids.length} set-aside transaction${ids.length === 1 ? '' : 's'}`)
+                }}
+                className="min-h-[44px] px-4 rounded-[10px] bg-accent text-bg-primary font-semibold"
+              >
+                Mark as transfers
+              </button>
+            )}
+            {setAside > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const ids = pending.filter((tx) => tx.flag && !tx.duplicate).map((tx) => tx.id)
                   const offer = captureTriageUndo({ pendingIds: ids })
                   const moved = useTriageStore.getState().includeSetAside()
                   if (moved.length) offer(`Moved ${moved.length} set-aside transaction${moved.length === 1 ? '' : 's'} into Categorize`)
                 }}
-                className="min-h-[44px] px-4 rounded-[10px] bg-accent text-bg-primary font-semibold"
+                className="min-h-[44px] px-4 rounded-[10px] bg-[color-mix(in_srgb,var(--text-secondary)_14%,transparent)] text-accent font-semibold"
               >
                 Categorize them too
               </button>

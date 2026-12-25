@@ -1,5 +1,6 @@
 import type { Transaction } from '../../types/budget'
 import { matchesRule } from './merchant'
+import { countsAsExpense } from './sharedExpenses'
 
 /** How often a number is shown: per pay, per month, per year. */
 export type PlanPeriod = 'weekly' | 'biweekly' | 'monthly' | 'yearly'
@@ -94,7 +95,7 @@ export function unpaidBillsThisMonth(
   month: string,
   alreadyExpected: string[] = [],
 ): Array<{ description: string; amount: number; type: 'expense'; expectedDate: string }> {
-  const thisMonth = Object.values(transactions).filter((t) => t.type === 'expense' && t.date.startsWith(month))
+  const thisMonth = Object.values(transactions).filter((t) => countsAsExpense(t) && t.date.startsWith(month))
   const [year, monthNumber] = month.split('-').map(Number)
   const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
   const out: Array<{ description: string; amount: number; type: 'expense'; expectedDate: string }> = []

@@ -3,6 +3,7 @@ import { WidgetWrapper } from '../dashboard/WidgetWrapper';
 import { useBudgetStore } from '../../store/useBudgetStore';
 import { formatMoney } from '../planner/format';
 import { inRange, isSingleMonth, type MonthRange } from '../../utils/budget/period';
+import { countsAsExpense } from '../../utils/budget/sharedExpenses';
 import { splitParts } from '../../utils/budget/splits';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
 import { PHONE_LIST_LIMIT, useShowMore } from '../../hooks/useShowMore';
@@ -19,7 +20,7 @@ export const ExpenseWidget: React.FC<ExpenseWidgetProps> = ({ range }) => {
 
   const transactionsList = Object.values(transactions);
 
-  const expensesThisMonth = transactionsList.filter(t => t.type === 'expense' && inRange(t.date, range));
+  const expensesThisMonth = transactionsList.filter(t => countsAsExpense(t) && inRange(t.date, range));
 
   const totalExpense = expensesThisMonth.reduce((sum, t) => sum + t.amount, 0);
 

@@ -7,7 +7,7 @@ import { useUndoStore } from '../../store/useUndoStore'
 import { useAccountValuation } from '../../hooks/useAccountValuation'
 import { PHONE_LIST_LIMIT, useShowMore } from '../../hooks/useShowMore'
 import { netWorthTrend } from '../../utils/accounts/accountValuation'
-import { countsAsIncome } from '../../utils/budget/sharedExpenses'
+import { countsAsExpense, countsAsIncome } from '../../utils/budget/sharedExpenses'
 import { detectRecurring } from '../../utils/budget/recurring'
 import { forecastMonthEnd } from '../../utils/budget/cashFlowForecast'
 import { unpaidBillsThisMonth } from '../../utils/budget/cashPlan'
@@ -81,7 +81,7 @@ const MonthCard: React.FC<{ projected: boolean; range: { from: string; to: strin
   const transactions = useBudgetStore((s) => s.transactions)
   const list = Object.values(transactions).filter((t) => inRange(t.date, range))
   const income = list.filter((t) => countsAsIncome(t)).reduce((s, t) => s + t.amount, 0)
-  const expense = list.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
+  const expense = list.filter((t) => countsAsExpense(t)).reduce((s, t) => s + t.amount, 0)
   const net = income - expense
   const today = new Date().toISOString().slice(0, 10)
   const plannedBills = useRecurringStore((s) => s.plannedBills)

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { merchantLabel } from '../../utils/budget/merchant';
+import { TRANSFER } from '../../utils/budget/transfers';
 import { Trash2, Plus } from 'lucide-react';
 import { WidgetWrapper } from '../dashboard/WidgetWrapper';
 import { useTriageStore } from '../../store/useTriageStore';
@@ -49,6 +50,7 @@ export const CategorizationRulesWidget: React.FC = () => {
             className="w-full sm:w-48"
             options={[
               { value: '', label: 'Select Category...' },
+              { value: TRANSFER, label: 'Transfer (Not Counted)' },
               ...categoryList.map(cat => ({ value: cat.id, label: cat.name })),
             ]}
           />
@@ -67,7 +69,7 @@ export const CategorizationRulesWidget: React.FC = () => {
             <div className="p-4 text-center text-[13px] text-[var(--color-text-secondary)]">No rules created yet.</div>
           ) : (
             rulesEntries.map(([desc, catId]) => {
-              const catName = categories[catId]?.name || 'Unknown';
+              const catName = catId === TRANSFER ? 'Transfer' : categories[catId]?.name || 'Unknown';
               return (
                 <div key={desc} className="flex justify-between items-center gap-3 p-3 max-md:min-h-[56px] border-b border-[var(--color-border)] last:border-0 bg-[var(--color-bg-secondary)]">
                   <div className="flex flex-col">

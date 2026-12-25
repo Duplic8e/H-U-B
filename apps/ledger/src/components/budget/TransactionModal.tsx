@@ -8,7 +8,7 @@ import { Sheet } from '../ui/Sheet';
 import { Checkbox } from '../ui/Checkbox';
 import { formatMoney, formatMoneyWithCents } from '../planner/format';
 import { sharedPeople } from '../../utils/budget/sharedExpenses';
-import { entryKindOf, encodeEntryAmounts, type TransactionEntryKind } from '../../utils/budget/transactionKinds';
+import { entryKindOf, encodeEntryAmounts, type TransactionFormKind } from '../../utils/budget/transactionKinds';
 import { splitRemainder, round2 } from '../../utils/budget/splits';
 import { TransactionFormMobile } from './TransactionFormMobile';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
@@ -55,7 +55,7 @@ function TransactionForm({ onClose, initialTransaction }: TransactionFormProps) 
 
   const isDesktop = useIsDesktop();
   const enabled = useBudgetStore(state => state.refundsAndPaymentsEnabled);
-  const [type, setType] = useState<TransactionEntryKind>(initialTransaction ? entryKindOf(initialTransaction) : 'expense');
+  const [type, setType] = useState<TransactionFormKind>(initialTransaction?.transfer ? 'transfer' : initialTransaction ? entryKindOf(initialTransaction) : 'expense');
   const [settlementAcknowledged, setSettlementAcknowledged] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -65,7 +65,7 @@ function TransactionForm({ onClose, initialTransaction }: TransactionFormProps) 
   });
 
   const [amount, setAmount] = useState<number>(initialTransaction && Number.isFinite(initialTransaction.amount)
-    ? (type === 'refund-payment' ? Math.abs(initialTransaction.amount) : initialTransaction.amount)
+    ? (type === 'refund-payment' || type === 'transfer' ? Math.abs(initialTransaction.amount) : initialTransaction.amount)
     : 0);
   const [amountError, setAmountError] = useState<string | null>(null);
   const [negativeAmountTyped, setNegativeAmountTyped] = useState(false);
@@ -105,7 +105,11 @@ function TransactionForm({ onClose, initialTransaction }: TransactionFormProps) 
 
   const peopleSuggestions = React.useMemo(() => sharedPeople(transactions), [transactions]);
 
-  const handleTypeChange = (nextType: TransactionEntryKind) => {
+  const handleTypeChange = (nextType: TransactionFormKind) => {
+    if (nextType === 'transfer' && (isShared || isSplit || isReimbursement)) {
+      setValidationError('Turn off Shared bill, Split and Reimbursement before using Transfer.');
+      return;
+    }
     if (nextType === 'refund-payment' && isShared) {
       setValidationError('Turn off Shared bill before using Refunds & Payments. This will discard the shared bill IOU treatment.');
       return;
@@ -133,6 +137,16 @@ function TransactionForm({ onClose, initialTransaction }: TransactionFormProps) 
       return;
     }
     setAmountError(null);
+
+    if (type === 'transfer') {
+      const tagList = Array.from(new Set(tagsText.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)));
+      const fields = { date, description, transfer: true, tags: tagList.length ? tagList : undefined, note: note.trim() || undefined };
+      // The direction and the old category are kept, so turning it back into spending loses nothing.
+      if (initialTransaction) updateTransaction(initialTransaction.id, { ...fields, amount: initialTransaction.amount < 0 ? -normalized.amount : normalized.amount });
+      else addTransaction({ id: crypto.randomUUID(), type: 'expense', amount: normalized.amount, ...fields });
+      onClose();
+      return;
+    }
 
     if (type === 'expense' && amount > 0 && isShared) {
       if (totalPaid < amount) {
@@ -203,6 +217,8 @@ function TransactionForm({ onClose, initialTransaction }: TransactionFormProps) 
     if (initialTransaction) {
       updateTransaction(initialTransaction.id, {
         ...encoded,
+        // An explicit "not a transfer", so the clean-up does not suggest it again.
+        ...(initialTransaction.transfer ? { transfer: false } : {}),
         categoryId: category,
         date,
         description,
@@ -251,6 +267,10 @@ function TransactionForm({ onClose, initialTransaction }: TransactionFormProps) 
           )
   );
 
+  const transferNotice = type === 'transfer'
+    ? <p className="text-[12px] text-[var(--color-text-secondary)]">Money moved between your own accounts or paid to your own card. It counts as neither income nor spending.</p>
+    : null;
+
   const amountHint = negativeAmountTyped ? <p className="text-[12px] text-[var(--color-text-secondary)]">Use Refunds &amp; Payments for money received.</p> : null;
 
   if (!isDesktop) {
@@ -261,7 +281,7 @@ function TransactionForm({ onClose, initialTransaction }: TransactionFormProps) 
         onTypeChange={handleTypeChange}
         showRefundOption={!!(enabled || (initialTransaction && entryKindOf(initialTransaction) === 'refund-payment'))}
         validationError={validationError}
-        notice={refundNotice}
+        notice={type === 'transfer' ? transferNotice : refundNotice}
         amount={amount}
         onAmountCommit={(v) => { setAmount(v); if (v > 0) setAmountError(null); }}
         onAmountText={(text) => {
@@ -327,16 +347,17 @@ function TransactionForm({ onClose, initialTransaction }: TransactionFormProps) 
 
         <form onSubmit={handleSubmit} className="p-4 flex flex-col gap-4">
           <div className="grid grid-cols-2 rounded-md overflow-hidden border border-[var(--color-border)]">
-            {(['expense', 'income', ...(enabled || (initialTransaction && entryKindOf(initialTransaction) === 'refund-payment') ? ['refund-payment'] : [])] as TransactionEntryKind[]).map(kind => (
+            {(['expense', 'income', ...(enabled || (initialTransaction && entryKindOf(initialTransaction) === 'refund-payment') ? ['refund-payment'] : []), 'transfer'] as TransactionFormKind[]).map(kind => (
               <button key={kind} type="button" aria-pressed={type === kind}
-                className={`${kind === 'refund-payment' ? 'col-span-2 border-t border-[var(--color-border)]' : ''} min-h-[44px] py-2 text-[14px] font-medium transition-colors ${type === kind ? 'bg-[var(--color-text-primary)] text-[var(--color-bg-primary)]' : 'bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'}`}
+                className={`${kind === 'refund-payment' || kind === 'transfer' ? 'col-span-2 border-t border-[var(--color-border)]' : ''} min-h-[44px] py-2 text-[14px] font-medium transition-colors ${type === kind ? 'bg-[var(--color-text-primary)] text-[var(--color-bg-primary)]' : 'bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'}`}
                 onClick={() => handleTypeChange(kind)}>
-                {kind === 'expense' ? 'Expense' : kind === 'income' ? 'Income' : 'Refunds & Payments'}
+                {kind === 'expense' ? 'Expense' : kind === 'income' ? 'Income' : kind === 'refund-payment' ? 'Refunds & Payments' : 'Transfer'}
               </button>
             ))}
           </div>
           {validationError && <p role="alert" className="text-[12px] text-error">{validationError}</p>}
           {refundNotice}
+          {transferNotice}
           <div className="flex flex-col gap-2">
             <label htmlFor="tx-amount" className="text-[12px] font-medium leading-none text-[var(--color-text-secondary)]">
               {type === 'expense' && isShared ? 'Your share' : 'Amount'}
@@ -442,7 +463,7 @@ function TransactionForm({ onClose, initialTransaction }: TransactionFormProps) 
             {peopleSuggestions.map((p) => <option key={p} value={p} />)}
           </datalist>
 
-          <div className="flex flex-col gap-2">
+          {type !== 'transfer' && <div className="flex flex-col gap-2">
             <label className="text-[12px] font-medium leading-none text-[var(--color-text-secondary)]">
               Category
             </label>
@@ -455,9 +476,9 @@ function TransactionForm({ onClose, initialTransaction }: TransactionFormProps) 
                 ...categoryList.map((cat) => ({ value: cat.id, label: cat.name })),
               ]}
             />
-          </div>
+          </div>}
 
-          {amount >= 0 && (
+          {type !== 'transfer' && amount >= 0 && (
           <div className="flex flex-col gap-2">
             <label className="flex items-center gap-2 text-[12px] font-medium text-[var(--color-text-secondary)]">
               <Checkbox checked={isSplit} onChange={setIsSplit} ariaLabel="Split across categories" />

@@ -3,9 +3,14 @@
 
 import type { Transaction } from '../../types/budget'
 
-/** Income that should count in income totals (reimbursements do not). */
+/** Income that should count in income totals (reimbursements and transfers do not). */
 export function countsAsIncome(t: Transaction): boolean {
-  return t.type === 'income' && !t.reimbursement
+  return t.type === 'income' && !t.reimbursement && !t.transfer
+}
+
+/** Spending that should count in expense totals (transfers do not). */
+export function countsAsExpense(t: Transaction): boolean {
+  return t.type === 'expense' && !t.transfer
 }
 
 /** Per-person outstanding balance: shared remainders minus reimbursements.
@@ -15,7 +20,7 @@ export function iouBalances(
 ): Record<string, number> {
   const balances: Record<string, number> = {}
   for (const t of Object.values(transactions)) {
-    if (t.type === 'expense' && t.shared) {
+    if (countsAsExpense(t) && t.shared) {
       const owed = t.shared.totalAmount - t.amount
       if (owed !== 0) {
         balances[t.shared.sharedWith] = (balances[t.shared.sharedWith] ?? 0) + owed

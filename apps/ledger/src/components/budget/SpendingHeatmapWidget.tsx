@@ -2,7 +2,7 @@ import React from 'react'
 import { WidgetWrapper } from '../dashboard/WidgetWrapper'
 import { useBudgetStore } from '../../store/useBudgetStore'
 import { formatMoney } from '../planner/format'
-import { countsAsIncome } from '../../utils/budget/sharedExpenses'
+import { countsAsExpense, countsAsIncome } from '../../utils/budget/sharedExpenses'
 import { isSingleMonth, monthKeysInRange, inRange, type MonthRange } from '../../utils/budget/period'
 
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
@@ -14,7 +14,7 @@ export const SpendingHeatmapWidget: React.FC<{ range: MonthRange }> = ({ range }
     const monthKeys = monthKeysInRange(range)
     const byMonth = new Map<string, number>()
     for (const t of Object.values(transactions)) {
-      if (t.type !== 'expense' || !inRange(t.date, range)) continue
+      if (!countsAsExpense(t) || !inRange(t.date, range)) continue
       const k = t.date.slice(0, 7)
       byMonth.set(k, (byMonth.get(k) ?? 0) + t.amount)
     }
@@ -46,7 +46,7 @@ export const SpendingHeatmapWidget: React.FC<{ range: MonthRange }> = ({ range }
 
   const byDay = new Map<number, number>()
   for (const t of Object.values(transactions)) {
-    if (t.type !== 'expense' || !t.date.startsWith(selectedMonth)) continue
+    if (!countsAsExpense(t) || !t.date.startsWith(selectedMonth)) continue
     const day = Number(t.date.slice(8, 10))
     byDay.set(day, (byDay.get(day) ?? 0) + t.amount)
   }

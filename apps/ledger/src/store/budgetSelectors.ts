@@ -3,7 +3,7 @@
 // useBudgetStore.getState().transactions or any snapshot.
 
 import type { Category, CategoryGroup, Transaction } from '../types/budget'
-import { countsAsIncome } from '../utils/budget/sharedExpenses'
+import { countsAsExpense, countsAsIncome } from '../utils/budget/sharedExpenses'
 import { monthlyEquivalent } from '../utils/budget/cadence'
 import { monthKeyOf } from '../utils/budget/period'
 
@@ -12,7 +12,7 @@ export function monthlyExpenseTotal(
   month: string,
 ): number {
   return Object.values(transactions)
-    .filter((t) => t.type === 'expense' && t.date.startsWith(month))
+    .filter((t) => countsAsExpense(t) && t.date.startsWith(month))
     .reduce((sum, t) => sum + t.amount, 0)
 }
 
