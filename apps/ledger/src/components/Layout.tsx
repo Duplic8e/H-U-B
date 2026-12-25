@@ -1,6 +1,5 @@
 import React, { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Outlet, Link, useLocation } from 'react-router-dom'
-import { SettingsSheet } from './settings/SettingsSheet'
 import { PageTransition } from './ui/PageTransition'
 import { UpdateToast } from './ui/UpdateToast'
 import { UndoToast } from './ui/UndoToast'
@@ -26,6 +25,8 @@ import { HUB_URL } from '../utils/hubSync'
 
 // CHANGELOG.md is imported raw by the modal, so the modal is split out of the entry chunk.
 const WhatsNewModal = React.lazy(() => import('./ui/WhatsNewModal').then((m) => ({ default: m.WhatsNewModal })))
+// Settings brings the backup, Drive and Hub sync controls with it, none of which first paint needs.
+const SettingsSheet = React.lazy(() => import('./settings/SettingsSheet').then((m) => ({ default: m.SettingsSheet })))
 
 
 export const Layout: React.FC = () => {
@@ -51,6 +52,9 @@ export const Layout: React.FC = () => {
   const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // Mounted from the first time it opens and then kept, like What's New below.
+  const [settingsMounted, setSettingsMounted] = useState(false)
+  if (settingsOpen && !settingsMounted) setSettingsMounted(true)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   // Captured once at mount: the last-seen-version effect below overwrites the key.
   const [shouldShowNews] = useState(() =>
@@ -403,12 +407,19 @@ export const Layout: React.FC = () => {
       <DisclaimerModal isOpen={disclaimerOpen} requireAck={!disclaimerAcked} onClose={closeDisclaimer} />
       <CommandPalette isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <ShortcutsHelp open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <SettingsSheet
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        onOpenWhatsNew={() => setWhatsNewOpen(true)}
-        onOpenDisclaimer={() => setDisclaimerOpen(true)}
-      />
+      {settingsMounted && (
+        // A failed chunk fetch must not take the rest of the app down with it.
+        <ErrorBoundary label="Settings">
+          <Suspense fallback={null}>
+            <SettingsSheet
+              open={settingsOpen}
+              onClose={() => setSettingsOpen(false)}
+              onOpenWhatsNew={() => setWhatsNewOpen(true)}
+              onOpenDisclaimer={() => setDisclaimerOpen(true)}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       <UndoToast />
     </div>
   )
