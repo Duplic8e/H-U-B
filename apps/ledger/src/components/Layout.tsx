@@ -28,9 +28,10 @@ const WhatsNewModal = React.lazy(() => import('./ui/WhatsNewModal').then((m) => 
 // Settings brings the backup, Drive and Hub sync controls with it, none of which first paint needs.
 const SettingsSheet = React.lazy(() => import('./settings/SettingsSheet').then((m) => ({ default: m.SettingsSheet })))
 
-/** The same labelled button, at the same place, as every other app in the Hub (shared/hub-button.css). */
+/** The same labelled button, at the same place, as every other app in the Hub (shared/hub-button.css),
+ *  which gives the 34px pill its own 44px tap target. */
 const HubButton: React.FC<{ href: string }> = ({ href }) => (
-  <a className="hub-btn" href={href} aria-label="Back to Hub">
+  <a className="hub-btn tap-exempt" href={href} aria-label="Back to Hub">
     {/* The smallest phones keep the icon and give the word's room to the page title. */}
     <LayoutGrid aria-hidden="true" /><span className="max-[359px]:sr-only">Hub</span>
   </a>
