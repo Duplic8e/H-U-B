@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
+import { hubShared } from './shared/vite';
 import { APPS } from './src/apps';
 
 // GitHub Pages serves the site from /<repo-name>/. The deploy workflow sets BASE_PATH.
@@ -8,6 +9,7 @@ const base = process.env.BASE_PATH ?? '/';
 export default defineConfig({
   base,
   plugins: [
+    hubShared(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],

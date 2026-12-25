@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useSyncExternalStore } from 'preact/compat';
 import { Ctx, type AppCtx } from './context';
 import { getRepo, DEFAULT_SETTINGS } from './data/repo';
+import { nextRoutine } from './data/rotation';
 import { useRoute, TABS, type Tab } from './router';
 import { LiftSync, readHubConfig } from './sync/sync';
 import { Icon, clock, useLive, useTick } from './ui/kit';
@@ -67,6 +68,17 @@ export function App() {
     const t = setTimeout(() => setMessage(null), 3000);
     return () => clearTimeout(t);
   }, [message]);
+
+  // "Start workout" on the Hub's home page: the next routine, or the workout already in progress.
+  useEffect(() => {
+    if (empty !== false || location.hash !== '#/start') return;
+    history.replaceState(null, '', '#/today');
+    void (async () => {
+      const next = nextRoutine(await repo.listRoutines(), await repo.finishedWorkouts());
+      await repo.startWorkout(next?.id);
+      location.hash = '#/workout';
+    })();
+  }, [empty]);
 
   const ctx: AppCtx = useMemo(() => ({ repo, sync, settings: stored ?? { ...DEFAULT_SETTINGS, updatedAt: '' }, toast: setMessage }), [stored]);
 

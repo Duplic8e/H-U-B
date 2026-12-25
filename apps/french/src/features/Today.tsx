@@ -1,7 +1,6 @@
 import { useApp } from '../context';
 import { buildQueue, countStages, streak } from '../data/queue';
 import { localDate } from '../data/srs';
-import { HUB_URL } from '../sync/sync';
 import { BarChart } from '../ui/charts';
 import { Header, Icon, useLive, useTick } from '../ui/kit';
 
@@ -23,10 +22,7 @@ export function Today() {
 
   return (
     <>
-      <Header title="French" actions={<>
-        {HUB_URL && <a class="icon-btn" href={HUB_URL} aria-label="Back to Hub"><Icon name="hub" /></a>}
-        <a class="icon-btn" href="#/settings" aria-label="Settings"><Icon name="gear" /></a>
-      </>} />
+      <Header title="French" actions={<a class="icon-btn" href="#/settings" aria-label="Settings"><Icon name="gear" /></a>} />
       <div class="page">
         <section class="hero-card" aria-label="Today's study">
           <p class="eyebrow">Today</p>

@@ -94,6 +94,12 @@ export function App() {
     });
   }, []);
   const startScan = useCallback(() => { unlockSound(); setLastScan(null); setRemoval(undefined); setScanning(true); }, []);
+  // "Scan food" on the Hub's home page opens straight to the camera.
+  useEffect(() => {
+    if (location.hash !== '#/scan') return;
+    history.replaceState(null, '', '#/');
+    startScan();
+  }, [startScan]);
   const review = useCallback(() => { setScanning(false); location.hash = '#/groceries'; }, []);
   const last = scans?.find((s) => s.barcode === lastScan);
   const batch: Batch = {

@@ -4,7 +4,6 @@ import { daysTrainedThisWeek, durationMinutes, volume, weekKey, weekStreak } fro
 import type { Routine } from '../data/types';
 import { formatVolume } from '../data/units';
 import { go } from '../router';
-import { HUB_URL } from '../sync/sync';
 import { ExerciseDemo } from '../ui/ExerciseDemo';
 import { Header, Icon, clock, shortDate, useLive, useTick } from '../ui/kit';
 
@@ -35,11 +34,8 @@ export function Today() {
   return (
     <>
       <Header
-        title="Today"
-        actions={<>
-          {HUB_URL && <a class="icon-btn" href={HUB_URL} aria-label="Back to Hub"><Icon name="hub" /></a>}
-          <a class="icon-btn" href="#/settings" aria-label="Settings"><Icon name="gear" /></a>
-        </>}
+        title="Lift"
+        actions={<a class="icon-btn" href="#/settings" aria-label="Settings"><Icon name="gear" /></a>}
       />
       <div class="page">
         <p class="muted" style={{ margin: '0 4px' }}>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>

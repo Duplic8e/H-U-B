@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { hubShared } from '../../shared/vite';
 
 // GitHub Pages serves the site from /<repo-name>/. The deploy workflow sets
 // BASE_PATH; locally the app is served from the root.
@@ -10,6 +11,7 @@ export default defineConfig({
   base,
   define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? 'dev') },
   plugins: [
+    hubShared(),
     preact(),
     VitePWA({
       registerType: 'prompt', // the UI shows "Update available, tap to refresh"

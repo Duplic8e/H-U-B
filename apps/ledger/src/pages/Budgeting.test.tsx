@@ -151,11 +151,20 @@ it('opens and focuses excluded history from the report on another tab', async ()
   try {
     useTriageStore.setState({...triageBefore, importRecords:{a:{id:'a',sourceId:'card',decision:'ignored',original:{id:'a',date:'2026-06-10',amount:50,description:'Savings',type:'expense'}}}, lastImport:{addedIds:['a'],excludedIds:['a'],skippedIds:[],changedDays:[]}})
     render(<MemoryRouter initialEntries={['/?tab=overview']}><Budgeting /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button',{name:'View excluded imports'}))
+    fireEvent.click(screen.getByRole('button',{name:'1 excluded'}))
+    fireEvent.click(screen.getByRole('button',{name:'Manage Excluded Imports'}))
     const details = document.getElementById('excluded-imports') as HTMLDetailsElement
     expect(details).toBeInTheDocument()
     expect(details.open).toBe(true)
     expect(details.querySelector('summary')).toHaveFocus()
     expect(screen.getByRole('tab',{name:'Transactions'})).toHaveAttribute('aria-selected','true')
   } finally { cleanup(); useTriageStore.setState(triageBefore, true) }
+})
+
+it('opens the expense form from the Hub link, once', () => {
+  render(<MemoryRouter initialEntries={['/?add=expense']}><Budgeting /></MemoryRouter>)
+  const form = screen.getByRole('dialog')
+  expect(form).toBeInTheDocument()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

@@ -36,7 +36,6 @@ import { PageHeader, TopBarAction } from '../components/ui/PageHeader';
 import { useIsDesktop, useMediaQuery } from '../hooks/useMediaQuery';
 import { BudgetSetupMobile } from '../components/budget/BudgetSetupMobile';
 import { TriageInboxMobile } from '../components/budget/TriageInboxMobile';
-import { ImportSummaryMobile } from '../components/budget/ImportSummaryMobile';
 import { BudgetOverviewMobile } from '../components/budget/BudgetOverviewMobile';
 import { InsightsMobile } from '../components/budget/InsightsMobile';
 import { TimePeriodButton } from '../components/budget/TimePeriodButton';
@@ -99,6 +98,13 @@ export const Budgeting: React.FC = () => {
   const chooseValue = (v: string) => {
     const next = periodFromChoice(v, currentMonth);
     if (next) setPeriod(next);
+  };
+
+  // "Add expense" on the Hub's home page opens straight to the form.
+  const askedToAdd = searchParams.get('add') === 'expense';
+  const closeModal = () => {
+    setIsModalOpen(false);
+    if (askedToAdd) setSearchParams((params) => { params.delete('add'); return params; }, { replace: true });
   };
 
   React.useEffect(() => {
@@ -223,7 +229,7 @@ export const Budgeting: React.FC = () => {
       )}
 
       <Tabs items={BUDGET_TABS} value={tab} onChange={setTab} ariaLabel="Budgeting sections" />
-      {isPhone ? <ImportSummaryMobile onViewExcluded={() => { setTab('transactions'); setExcludedFocusRequest(value => value + 1); }} /> : <ImportSummary onViewExcluded={() => { setTab('transactions'); setExcludedFocusRequest(value => value + 1); }} />}
+      <ImportSummary onViewExcluded={() => { setTab('transactions'); setExcludedFocusRequest(value => value + 1); }} />
 
       {tab === 'overview' && (
         <TabPanel id="overview" className="flex flex-col gap-6">
@@ -309,7 +315,7 @@ export const Budgeting: React.FC = () => {
         </TabPanel>
       )}
 
-      <TransactionModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+      <TransactionModal isOpen={isModalOpen || askedToAdd} onClose={closeModal} />
     </div>
   );
 };

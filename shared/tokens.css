@@ -1,0 +1,48 @@
+/* The colours, type and shapes every app shares. shared/theme.ts sets data-theme on <html>.
+   Each app adds only its own --accent (and --hero-a / --hero-b) on top. Ledger is built with Tailwind and keeps
+   the same values under its own names; tests/shared.test.ts fails if the two drift apart. */
+:root {
+  color-scheme: light;
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --fill: #e9e9ee;
+  --text: #000000;
+  --muted: #636366;
+  --separator: #e5e5ea;
+  --on-accent: #ffffff;
+  --ok: #1f7a35;
+  --ok-fill: #34c759;
+  --warn: #a35a00;
+  --warn-fill: #ff9500;
+  --error: #c50013;
+  --error-fill: #ff3b30;
+  --gold: #8a6100;
+  --bar: rgba(249, 249, 249, 0.86);
+
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --title-size: clamp(17px, 5.4vw, 22px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --fill: #2c2c2e;
+  --text: #ffffff;
+  --muted: #98989f;
+  --separator: #38383a;
+  --on-accent: #000000;
+  --ok: #30d158;
+  --ok-fill: #30d158;
+  --warn: #ffb340;
+  --warn-fill: #ff9f0a;
+  --error: #ff6961;
+  --error-fill: #ff453a;
+  --gold: #ffd60a;
+  --bar: rgba(22, 22, 23, 0.82);
+}

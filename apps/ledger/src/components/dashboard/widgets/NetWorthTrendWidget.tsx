@@ -5,7 +5,7 @@ import { WidgetWrapper } from '../WidgetWrapper'
 import { useAccountsStore } from '../../../store/useAccountsStore'
 import { formatMoney, formatMoneyCompact } from '../../planner/format'
 import { chartTooltipStyles } from '../../../utils/chartTheme'
-import { trendDomain } from './trendDomain'
+import { trendAxis } from './trendDomain'
 import { NetWorthHistorySheet } from './NetWorthHistorySheet'
 import { ChartFigure } from '../../ui/ChartFigure'
 import { EmptyState } from '../../ui/EmptyState'
@@ -36,7 +36,17 @@ export const NetWorthTrendWidget: React.FC = () => {
       </WidgetWrapper>
     )
   }
-  const domain = trendDomain(history.map((h) => h.value))
+  const axis = trendAxis(history.map((h) => h.value))
+  if (!axis) {
+    return (
+      <WidgetWrapper title="Net Worth Over Time" className="desktop:col-span-2" action={editHistoryAction}>
+        <p className="text-[14px] text-text-secondary">
+          No change since {history[0].date}: {formatMoney(history[0].value)}. The chart appears once it moves.
+        </p>
+        <NetWorthHistorySheet open={historyOpen} onClose={() => setHistoryOpen(false)} />
+      </WidgetWrapper>
+    )
+  }
   return (
     <WidgetWrapper title="Net Worth Over Time" className="desktop:col-span-2" action={editHistoryAction}>
       <ChartFigure
@@ -66,7 +76,7 @@ export const NetWorthTrendWidget: React.FC = () => {
                 one string. Compact labels keep the corner legible, and match the
                 axis formatting every other chart in the app uses. */}
             <XAxis dataKey="date" stroke="var(--text-secondary)" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} minTickGap={40} tickMargin={14} />
-            <YAxis width={48} domain={domain} allowDataOverflow={false} tickFormatter={(v: number) => formatMoneyCompact(v)} stroke="var(--text-secondary)" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} tickMargin={6} />
+            <YAxis width={56} domain={axis.domain} ticks={axis.ticks} allowDataOverflow={false} tickFormatter={axis.format} stroke="var(--text-secondary)" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} tickMargin={6} />
             <Tooltip
               formatter={(value) => [formatMoney(Number(value)), 'Net worth']}
               {...chartTooltipStyles}

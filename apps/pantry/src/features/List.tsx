@@ -2,7 +2,6 @@ import { useMemo, useState } from 'preact/hooks';
 import { useApp } from '../context';
 import { expiryLabel, expiryState, matches, sortItems, today } from '../data/expiry';
 import type { Item } from '../data/types';
-import { HUB_URL } from '../sync/sync';
 import { withUnit } from '../data/meat';
 import { CATEGORIES, categoryOf } from '../data/categories';
 import { Header, Icon, Stepper, Thumb, useLive } from '../ui/kit';
@@ -30,7 +29,6 @@ export function List({ onScan, onAdd, onMeat, onOpen }: { onScan: () => void; on
   return (
     <>
       <Header title="Pantry" actions={<>
-        {HUB_URL && <a class="icon-btn" href={HUB_URL} aria-label="Hub"><Icon name="hub" /></a>}
         <a class="icon-btn" href="#/recipes" aria-label="Recipes"><Icon name="book" /></a>
         <button type="button" class="icon-btn" aria-label="Add an item by hand" onClick={onAdd}><Icon name="plus" /></button>
         <a class="icon-btn" href="#/settings" aria-label="Settings"><Icon name="gear" /></a>

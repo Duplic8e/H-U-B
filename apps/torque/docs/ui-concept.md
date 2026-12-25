@@ -2,6 +2,8 @@
 
 Torque is the CX-5's maintenance memory, opened mostly in a parked car or a shop waiting room, one-handed, often at night. The design takes its cues from the car itself: the Signature trim's instrument cluster at night, satin-chrome bezels and the Soul Red paint. It does not borrow from generic app kits.
 
+> **December 2026:** background, cards, type and buttons now come from the look all Hub apps share (`shared/tokens.css`), in Light and Dark. What follows still describes the instrument panel and the start button. Soul Red is now also Torque's accent colour, on buttons and the active tab.
+
 ## Brief
 
 - **Subject:** a single Mazda CX-5 Signature 2.5 Turbo and its service life.

@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { hubShared } from '../../shared/vite';
 
 // Served from <hub>/lift/; the Hub workflow sets BASE_PATH and VITE_HUB_URL.
 const base = process.env.BASE_PATH ?? '/';
@@ -9,6 +10,7 @@ export default defineConfig({
   base,
   define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? 'dev') },
   plugins: [
+    hubShared(),
     preact(),
     VitePWA({
       registerType: 'autoUpdate',

@@ -86,8 +86,8 @@ Where the spec was ambiguous, the simplest option that keeps data safe was chose
 ## UI overhaul: "Night cluster"
 
 - **Concept first:** `docs/ui-concept.md` holds the palette, type, layout wireframe, principles, and a table of the generic defaults the first draft fell into and how each was revised. It follows Anthropic's frontend-design skill guidance, read from its public repo because the plugin could not be installed in this environment.
-- **Dark only.** The owner asked to keep dark mode, so the light theme that followed the system setting is gone. One palette means one set of contrast checks, and the app looks the same in a dark garage at night or in sunlight.
-- **Type:** Barlow for text and Barlow Condensed (tabular figures) for readings: odometer, costs, dates, intervals. Both are bundled as Latin-only woff2 (about 110 KB total) and precached, so the app looks the same offline. Body text went from 16 to 17 px.
+- **Theme:** follows the Hub's one Light/Dark setting (`shared/theme.ts`). It was dark only until the Hub got a shared look in December 2026. The instrument panel stays dark in both themes, so the gauge looks the same as before.
+- **Type:** the system font, like every Hub app, and Barlow Condensed (tabular figures) for readings: odometer, costs, dates, intervals. It is bundled as Latin-only woff2 and precached, so the readings look the same offline.
 - **Soul Red is reserved** for the needle and the start (+) button. Primary buttons are now white on cabin, so red never competes with the status lamps.
 - **Status lamps:** chips are a glowing dot plus text ("Fine", "Due soon", "Overdue", "Check"). "OK" became "Fine" to match the dashboard's lamp row.
 - **Grouped lists replace per-row cards** in Up next, Schedule and History; panels stay for settings and forms.

@@ -7,6 +7,9 @@ pre-1.0 beta.
 ## [Unreleased]
 
 ### Changed
+- Inside the Hub, Ledger shares one Light, Dark or Automatic setting with every other app, and the way back is a labelled Hub button at the top left. Page titles in the phone's top bar are smaller to make room.
+- The import summary is one line that names only what happened, such as "Last import: 41 new · 4 skipped", and can be dismissed. Tap skipped or excluded for the details.
+- Net Worth Over Time labels its axis in steps that fit the data, so nearby values no longer share a label, and shows no chart until the value has moved.
 - Budgeting is reorganized into three tabs with one job each. This Month shows In, Out, Net and Saved, then what needs attention, your budget, this month's bills and the Expense and Income chart. Transactions holds the list, review and excluded imports. Plan holds the Cash Plan, targets, categories and rules (it was called Setup).
 - Insights is no longer a tab: it is one tap from the bottom of This Month, and now also holds the Cash Flow chart and Savings Rate.
 - One Needs Attention card replaces the separate banners. It lists this month's import, how many transactions are waiting to be categorized and how many need review, and disappears when there is nothing to do. It also appears on the Dashboard in a shorter form.

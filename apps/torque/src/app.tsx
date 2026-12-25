@@ -26,6 +26,8 @@ import { LogServiceSheet } from './features/sheets/LogServiceSheet';
 import { OdometerSheet } from './features/sheets/OdometerSheet';
 import { RecordSheet } from './features/sheets/RecordSheet';
 import { useRoute, type Route } from './router';
+import { saveToday } from '../../../shared/today';
+import { summarize } from './today';
 
 const TITLES: Record<Route, string> = {
   dashboard: 'Torque',
@@ -117,6 +119,18 @@ export function App() {
     });
   }, [vehicleId]);
 
+  // The Hub's Today screen reads this summary instead of opening Torque.
+  useEffect(() => {
+    if (HUB_URL && raw) saveToday('torque', summarize(data?.due ?? null));
+  }, [raw, data]);
+
+  // "Update odometer" on the Hub's home page opens straight to the sheet.
+  useEffect(() => {
+    if (!vehicleId || window.location.hash !== '#/odometer') return;
+    window.history.replaceState(null, '', '#/dashboard');
+    setSheet({ type: 'odometer' });
+  }, [vehicleId]);
+
   const badgeEnabled = data?.settings.badgeEnabled ?? false;
   const attention = data ? attentionCount(data.due.items) : 0;
   useEffect(() => {
@@ -133,14 +147,15 @@ export function App() {
     <AppDataContext.Provider value={data}>
       <UiContext.Provider value={ui}>
         <header class="app-header">
-          <h1>{route === 'dashboard' ? data.vehicle.nickname : TITLES[route]}</h1>
           {HUB_URL && (
-            <a class="hub-link" href={HUB_URL} aria-label="Back to Hub">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <a class="hub-btn" href={HUB_URL} aria-label="Back to Hub">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
               </svg>
+              Hub
             </a>
           )}
+          <h1>{route === 'dashboard' ? data.vehicle.nickname : TITLES[route]}</h1>
         </header>
         <main class="app-main">
           {route === 'dashboard' && <Dashboard />}

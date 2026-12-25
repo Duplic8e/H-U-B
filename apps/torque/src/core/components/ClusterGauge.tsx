@@ -40,7 +40,7 @@ export function ClusterGauge({ score, worst, children }: Props) {
   const [x2, y2] = polar(R + 10, 0);
 
   return (
-    <div class="cluster">
+    <div class="cluster"><div class="cluster-face">
       <svg class="cluster-dial" viewBox="0 0 300 236" aria-hidden="true">
         <path class="cluster-track" d={arcPath(R, -SWEEP / 2, SWEEP / 2)} />
         {clamped > 0 && (
@@ -62,6 +62,6 @@ export function ClusterGauge({ score, worst, children }: Props) {
         </g>
       </svg>
       <div class="cluster-hub">{children}</div>
-    </div>
+    </div></div>
   );
 }
