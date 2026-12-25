@@ -334,7 +334,7 @@ assert.deepEqual(await gp.locator('.list output').allTextContents(), ['2', '1'])
 await gp.getByRole('button', { name: 'Edit Nutella, 400 g' }).click();
 const scanned = gp.getByRole('dialog', { name: 'Scanned item' });
 await scanned.getByRole('region', { name: 'Nutrition facts' }).waitFor();
-await scanned.getByLabel('Expiry date (optional)').fill('2027-03-01');
+await scanned.getByLabel('Expiry date (optional)').fill('2099-03-01');
 await scanned.getByRole('button', { name: 'Save', exact: true }).click();
 await gp.getByText(/Expires/).waitFor();
 await shot(gp, '9-groceries-review');

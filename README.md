@@ -99,3 +99,6 @@ without opening them (Pantry pulls another phone's items), and a revoked token i
 
 `tests/e2e/hub.mjs` drives the assembled site against a simulated GitHub: connect, use both helpers, wipe
 the browser, and check both restore. See the comment at its top for how to run it.
+
+**Browser tests** (`.github/workflows/browser-tests.yml`) builds the site and runs all five scripts, French's
+included, on every pull request. Each script is its own check. They do not block the deploy.

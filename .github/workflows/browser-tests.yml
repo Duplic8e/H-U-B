@@ -1,0 +1,95 @@
+name: Browser tests
+
+# Drives the assembled site in Chromium with the five scripts in tests/e2e, one check per script.
+# GitHub, Open Food Facts and Gemini are simulated inside the scripts, so no secrets are needed.
+# It does not block the deploy, which runs each app's unit tests on its own.
+on:
+  pull_request:
+  # Actions tab → "Browser tests" → Run workflow.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/*/package-lock.json
+
+      # The same paths as the live site. Pantry's barcode copy is left out: its script makes a small one.
+      - name: Build and assemble
+        run: |
+          npm ci
+          BASE_PATH=/H-U-B/ npm run build
+          mkdir -p site
+          cp -R dist site/H-U-B
+          for app in ledger torque lift french pantry; do
+            echo "::group::$app"
+            (cd "apps/$app" && npm ci && BASE_PATH="/H-U-B/$app/" VITE_HUB_URL=/H-U-B/ npm run build)
+            cp -R "apps/$app/dist" "site/H-U-B/$app"
+            echo "::endgroup::"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests-site
+          path: site
+          retention-days: 1
+
+  e2e:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # One failure must not hide the results of the others.
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Hub, script: hub, path: '' }
+          - { name: Lift, script: lift, path: '' }
+          - { name: French, script: french, path: '' }
+          - { name: Pantry, script: pantry, path: pantry/ }
+          - { name: Sync all, script: sync-all, path: '' }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: browser-tests-site
+          path: site
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      # Pantry's fake camera plays a video of a barcode that ffmpeg makes.
+      - name: Install ffmpeg
+        if: matrix.script == 'pantry'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Run tests/e2e/${{ matrix.script }}.mjs
+        run: |
+          python3 -m http.server 4500 --bind 127.0.0.1 --directory site > /dev/null 2>&1 &
+          curl --retry 10 --retry-delay 1 --retry-connrefused -fsS -o /dev/null http://127.0.0.1:4500/H-U-B/
+          node "tests/e2e/${{ matrix.script }}.mjs" "http://localhost:4500/H-U-B/${{ matrix.path }}"
