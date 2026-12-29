@@ -241,7 +241,8 @@ await page.getByRole('button', { name: 'Delete document' }).click();
 await page.getByRole('button', { name: 'Tap again to delete for good' }).click();
 await page.getByText('Deleted', { exact: true }).waitFor();
 await page.getByText('T4 2025').waitFor();
-assert.equal(await page.getByText('Anna passport').count(), 0);
+// The list is decrypted again after a change, a moment after the message shows.
+await waitFor(async () => (await page.getByText('Anna passport').count()) === 0, 'the document to leave the list', 5000);
 await waitFor(() => uploads() === count - 1 && listed() === count - 1, 'the deletion to reach the cloud');
 await page.reload();
 await page.getByLabel('Passphrase').fill('orange bicycle museum');
