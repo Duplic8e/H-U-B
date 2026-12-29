@@ -119,8 +119,8 @@ await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', {
 await waitFor(() => files.has('torque/data.json') && remote('torque/data.json').vehicles.length === 1, 'Torque to upload');
 
 await page.goto(hub);
-// Ledger and Torque are backed up; Lift, French and Pantry, not opened in this test, are still waiting.
-await page.getByText('Lift, French and Pantry not backed up yet').waitFor();
+// Ledger and Torque are backed up; Lift, French, Pantry and Vault, not opened in this test, are still waiting.
+await page.getByText('Lift, French, Pantry and Vault not backed up yet').waitFor();
 assert.equal(await page.locator('.problem').count(), 0, 'no warning while backups work');
 await shot(page, '5-hub-on');
 
@@ -156,13 +156,13 @@ await page.getByRole('button', { name: 'Move Torque up' }).click();
 await page.getByRole('switch', { name: 'Show Pantry' }).click();
 await page.getByRole('button', { name: 'Done' }).click();
 await page.reload();
-assert.deepEqual(await page.locator('.app-tile').allInnerTexts(), ['Torque', 'Ledger', 'Lift', 'French']);
+assert.deepEqual(await page.locator('.app-tile').allInnerTexts(), ['Torque', 'Ledger', 'Lift', 'French', 'Vault']);
 assert.equal(await page.getByRole('link', { name: /Milk|Scan food/ }).count(), 0, 'Pantry is hidden everywhere');
 
 // One theme for everything.
 await page.getByRole('link', { name: 'Settings' }).click();
 await page.getByRole('radio', { name: 'Dark' }).click();
-for (const path of ['', 'ledger/', 'torque/', 'lift/', 'french/', 'pantry/']) {
+for (const path of ['', 'ledger/', 'torque/', 'lift/', 'french/', 'pantry/', 'vault/']) {
   await page.goto(`${hub}${path}`);
   await page.waitForLoadState('networkidle');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark', `${path || 'the Hub'} is dark`);

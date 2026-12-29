@@ -1,0 +1,62 @@
+/* Vault's own accent and screens. Everything else comes from shared/tokens.css and shared/ui.css. */
+:root { --accent: #4b45c6; --tabbar: 0px; }
+:root[data-theme='dark'] { --accent: #a5a2ff; }
+
+.app { padding-bottom: calc(var(--safe-bottom) + 110px); }
+/* Nothing readable while the app is in the background or in the app switcher. */
+.covered body::before { content: ''; position: fixed; inset: 0; z-index: 1000; background: var(--bg); }
+
+.search { margin-top: 4px; }
+.cat-row { display: flex; gap: 8px; overflow-x: auto; margin: 10px -16px 0; padding: 2px 16px 4px; scrollbar-width: none; }
+.cat-row::-webkit-scrollbar { display: none; }
+.cat-row .chip { flex: none; min-height: 36px; white-space: nowrap; }
+.chip[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.chip-count { opacity: 0.7; font-weight: 500; }
+.doc-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.row-title.wrap { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.row-sub.expired { color: var(--error); font-weight: 600; }
+.row-sub.soon { color: var(--warn); font-weight: 600; }
+.status-line { margin: 12px 4px 0; color: var(--muted); font-size: 14px; }
+.status-line.error { color: var(--error); }
+.actions { position: fixed; z-index: 9; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(var(--safe-bottom) + 12px); background: linear-gradient(to top, var(--bg) 62%, transparent); }
+.actions .btn { display: flex; max-width: 608px; margin: 0 auto; min-height: 54px; border-radius: 16px; }
+.toast { z-index: 60; display: flex; align-items: center; gap: 14px; bottom: calc(var(--safe-bottom) + 92px); width: max-content; }
+.toast span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.toast button { border: 0; background: none; padding: 0; min-height: 24px; color: inherit; font-weight: 700; text-decoration: underline; }
+.sheet-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+select.input { -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 16px center, right 11px center; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 32px; }
+input[type='date'].input { -webkit-appearance: none; appearance: none; text-align: left; }
+
+/* ---- locked ---- */
+.gate { max-width: 420px; margin: 0 auto; padding: 24px 20px; }
+.gate-icon { display: grid; place-items: center; width: 72px; height: 72px; margin: 28px auto 14px; border-radius: 20px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.gate-icon .ico { width: 36px; height: 36px; }
+.gate h2 { margin: 0 0 6px; text-align: center; font-size: 22px; letter-spacing: -0.02em; }
+.gate > p { margin: 0 0 20px; text-align: center; color: var(--muted); }
+.gate .btn + .btn, .gate .btn + .link-btn { margin-top: 10px; }
+.gate .link-btn { width: 100%; justify-content: center; }
+.form-error { margin: 0 0 14px; color: var(--error); font-size: 15px; font-weight: 500; }
+.code { margin: 0 0 14px; padding: 16px; border-radius: 12px; background: var(--surface); font: 600 19px/1.6 ui-monospace, Menlo, monospace; text-align: center; letter-spacing: 0.04em; user-select: all; -webkit-user-select: all; }
+.check-row { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 14px 0; }
+.check-row input { flex: none; width: 22px; height: 22px; accent-color: var(--accent); }
+
+/* ---- viewer ---- */
+.viewer { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--bg); }
+.viewer-top { display: flex; align-items: center; gap: 0; padding: calc(var(--safe-top) + 4px) 4px 4px 12px; border-bottom: 0.5px solid var(--separator); }
+.viewer-top .back { flex: none; }
+.viewer-top h1 { flex: 1; min-width: 0; margin: 0 4px; font-size: 16px; font-weight: 650; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-body { position: relative; flex: 1; min-height: 0; background: var(--fill); }
+.viewer-scroll { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
+.viewer-scroll img { display: block; margin: 0 auto; }
+.viewer-scroll pre { margin: 0; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, Menlo, monospace; }
+.viewer-note { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; color: var(--muted); }
+.viewer-note form { width: 100%; max-width: 320px; }
+.viewer-bar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 16px calc(var(--safe-bottom) + 4px); border-top: 0.5px solid var(--separator); }
+.viewer-bar output { min-width: 110px; text-align: center; color: var(--muted); font-size: 15px; }
+/* shared/ui.css has a .page of its own. */
+.pdfViewer .page { margin: 0 auto 8px; padding: 0; max-width: none; }
+/* Forms are laid out by the browser to the millimetre, so the page must not pass its own text settings down. */
+:where(.pdfViewer, .pdfViewer *) { box-sizing: content-box; }
+.pdfViewer { line-height: normal; letter-spacing: normal; font-variant-numeric: normal; }
+/* For reading only (see makeReadOnly). Not `disabled`, which would fade the ticks. */
+.xfaLayer :is(select, button, input[type='checkbox'], input[type='radio']) { pointer-events: none; }

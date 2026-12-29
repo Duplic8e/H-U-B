@@ -65,7 +65,7 @@ page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resourc
 await page.goto(hub);
 const button = page.getByRole('button', { name: 'Sync all apps' });
 await button.click();
-await page.getByText(/Syncing (Ledger|Torque|Lift|French|Pantry)…/).first().waitFor();
+await page.getByText(/Syncing (Ledger|Torque|Lift|French|Pantry|Vault)…/).first().waitFor();
 await page.getByText('Everything is synced').waitFor({ timeout: 120000 });
 if (shots) await page.screenshot({ path: `${shots}/hub-sync-all.png` });
 for (const id of APPS) assert.ok(await page.evaluate((a) => localStorage.getItem(`hub-today:${a}`), id), `${id} left its summary for Today`);
