@@ -63,6 +63,13 @@ describe('stats', () => {
 });
 
 describe('workouts', () => {
+  it('keeps both changes when a set is ticked while its reps are still being saved', async () => {
+    const { repo } = setup();
+    const id = await repo.db.sets.add({ ...set(60, 5), done: false });
+    await Promise.all([repo.updateSet(id, { reps: 8 }), repo.updateSet(id, { done: true })]);
+    expect(await repo.db.sets.get(id)).toMatchObject({ reps: 8, done: true });
+  });
+
   it('sets up a template, starts its first routine and prefills from last time', async () => {
     const { repo, tick } = setup();
     await repo.setUp('ppl');
