@@ -10,6 +10,7 @@ One home for all my helpers. Live at **https://duplic8e.github.io/H-U-B/**.
 | `/H-U-B/lift/` | Lift: gym workouts, records, progress | `apps/lift` |
 | `/H-U-B/french/` | French: vocabulary with spaced repetition | `apps/french` |
 | `/H-U-B/pantry/` | Pantry: scan barcodes to track food at home | `apps/pantry` |
+| `/H-U-B/vault/` | Vault: private documents, encrypted, with a PDF viewer | `apps/vault` |
 
 All the code lives in this repo, one folder per app under `apps/`. Each app is a separate project with
 its own `package.json`; work on one with `cd apps/<app> && npm ci && npm test && npm run dev`.
@@ -30,6 +31,8 @@ H-U-B-helper/
   lift/data.json        Lift's routines, workouts and sets
   french/data.json      French progress on each word, and your own words
   pantry/data.json      Pantry's items, quantities and expiry dates
+  vault/data.json       Vault's list of documents, encrypted
+  vault/files/          Vault's documents, encrypted
 ```
 
 Every sync is a commit, so the repo's history is also a full undo history.
@@ -60,6 +63,8 @@ app's last backup time is in Settings. An app that never answers is given up on 
 The Hub opens on Today: a card for each thing that needs you (the next bill, transactions to categorize, food
 expiring, a car service coming up, the next workout, French reviews), and nothing for the rest. Under it are
 quick actions and the apps, which **Edit** reorders or hides on this phone.
+
+Vault leaves no summary, because summaries are not encrypted.
 
 The Hub never reads an app's database. Each app saves a small summary in localStorage whenever its data
 changes (`src/today.ts` in each app, `src/utils/hubToday.ts` in Ledger), in the shape given by
@@ -114,11 +119,14 @@ sync, and a fresh-install restore.
 `tests/e2e/pantry.mjs` drives Pantry with a fake camera that shows a generated barcode: scan, look up,
 save, count, use up, sync, and a fresh-install restore.
 
-`tests/e2e/sync-all.mjs` drives Sync all on the assembled site: a fresh phone syncs all five helpers
+`tests/e2e/vault.mjs` drives Vault: create it, add a PDF, an Adobe-only form and a photo of a passport, search, view,
+lock, check that nothing readable was uploaded, and restore a lost phone with the recovery code.
+
+`tests/e2e/sync-all.mjs` drives Sync all on the assembled site: a fresh phone syncs all six helpers
 without opening them (Pantry pulls another phone's items), and a revoked token is reported with its reason.
 
 `tests/e2e/hub.mjs` drives the assembled site against a simulated GitHub: connect, use both helpers, check
 Today, the quick actions, the tiles and the theme, wipe the browser, and check both restore. See the comment at its top for how to run it.
 
-**Browser tests** (`.github/workflows/browser-tests.yml`) builds the site and runs all five scripts, French's
+**Browser tests** (`.github/workflows/browser-tests.yml`) builds the site and runs all six scripts, French's
 included, on every pull request. Each script is its own check. They do not block the deploy.

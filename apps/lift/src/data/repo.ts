@@ -164,10 +164,8 @@ export function createRepo(db: LiftDB, now: () => Date = () => new Date()) {
       changed();
     },
     async updateSet(id: string, patch: Partial<Pick<SetEntry, 'weightKg' | 'reps' | 'done'>>) {
-      const row = await db.sets.get(id);
-      if (!row) return;
-      await db.sets.put({ ...row, ...patch, updatedAt: stamp() });
-      changed();
+      // One step, so ticking a set while its reps are still being saved keeps both.
+      if (await db.sets.update(id, { ...patch, updatedAt: stamp() })) changed();
     },
     async removeSet(id: string) {
       const row = await db.sets.get(id);

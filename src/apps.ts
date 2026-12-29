@@ -15,6 +15,8 @@ export interface HubApp {
   gradient: [string, string];
   /** Inner SVG markup for a 24x24 stroke icon. */
   icon: string;
+  /** Leaves no summary for Today. */
+  noToday?: boolean;
 }
 
 export const APPS: HubApp[] = [
@@ -57,5 +59,15 @@ export const APPS: HubApp[] = [
     color: '#30b0c7',
     gradient: ['#4fd0de', '#00798a'],
     icon: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 9v6M12 9v6M16 9v6"/>',
+  },
+  {
+    id: 'vault',
+    name: 'Vault',
+    dataFile: 'vault/data.json',
+    color: '#5e5ce6',
+    gradient: ['#8583ff', '#3f39b8'],
+    icon: '<path d="M6 3h8l5 5v13H6zM14 3v5h5"/><rect x="9" y="13.5" width="7" height="4.5" rx="1"/><path d="M10.7 13.5v-1a1.8 1.8 0 0 1 3.6 0v1"/>',
+    // A summary is not encrypted, so not even a document's name goes into one.
+    noToday: true,
   },
 ];

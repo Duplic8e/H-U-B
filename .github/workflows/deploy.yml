@@ -7,6 +7,7 @@ name: Build and deploy the Hub
 #   /H-U-B/lift/     Lift           (apps/lift)
 #   /H-U-B/french/   French         (apps/french)
 #   /H-U-B/pantry/   Pantry         (apps/pantry)
+#   /H-U-B/vault/    Vault          (apps/vault)
 # Each app's unit tests run before anything deploys. Ledger's full checks
 # (lint, browser tests) run separately in ledger-checks.yml.
 #
@@ -50,6 +51,7 @@ jobs:
             apps/lift/package-lock.json
             apps/french/package-lock.json
             apps/pantry/package-lock.json
+            apps/vault/package-lock.json
 
       - name: Hub
         run: npm ci && npm test && npm run build
@@ -91,6 +93,13 @@ jobs:
           BASE_PATH: ${{ env.SITE_BASE }}pantry/
           VITE_HUB_URL: ${{ env.SITE_BASE }}
 
+      - name: Vault
+        working-directory: apps/vault
+        run: npm ci && npm test && npm run build
+        env:
+          BASE_PATH: ${{ env.SITE_BASE }}vault/
+          VITE_HUB_URL: ${{ env.SITE_BASE }}
+
       - name: Week number
         id: week
         run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
@@ -119,6 +128,7 @@ jobs:
           cp -R apps/lift/dist site/lift
           cp -R apps/french/dist site/french
           cp -R apps/pantry/dist site/pantry
+          cp -R apps/vault/dist site/vault
           if [ -f apps/pantry/catalog/meta.json ]; then cp -R apps/pantry/catalog site/pantry/barcodes
           else echo "::warning::Pantry's barcode copy is missing; this deploy leaves it out."; fi
           touch site/.nojekyll

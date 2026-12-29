@@ -1,6 +1,6 @@
 name: Browser tests
 
-# Drives the assembled site in Chromium with the five scripts in tests/e2e, one check per script.
+# Drives the assembled site in Chromium with the six scripts in tests/e2e, one check per script.
 # GitHub, Open Food Facts and Gemini are simulated inside the scripts, so no secrets are needed.
 # It does not block the deploy, which runs each app's unit tests on its own.
 on:
@@ -38,7 +38,7 @@ jobs:
           BASE_PATH=/H-U-B/ npm run build
           mkdir -p site
           cp -R dist site/H-U-B
-          for app in ledger torque lift french pantry; do
+          for app in ledger torque lift french pantry vault; do
             echo "::group::$app"
             (cd "apps/$app" && npm ci && BASE_PATH="/H-U-B/$app/" VITE_HUB_URL=/H-U-B/ npm run build)
             cp -R "apps/$app/dist" "site/H-U-B/$app"
@@ -65,6 +65,7 @@ jobs:
           - { name: Lift, script: lift, path: '' }
           - { name: French, script: french, path: '' }
           - { name: Pantry, script: pantry, path: pantry/ }
+          - { name: Vault, script: vault, path: '' }
           - { name: Sync all, script: sync-all, path: '' }
     steps:
       - uses: actions/checkout@v4

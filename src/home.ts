@@ -214,7 +214,7 @@ const lastTry = new Map<string, number>();
 export async function fillSummaries(): Promise<void> {
   for (const app of APPS) {
     if (syncing || !isHome()) return;
-    if (readToday(app.id as TodayApp) || Date.now() - (lastTry.get(app.id) ?? 0) < RETRY_MS) continue;
+    if (app.noToday || readToday(app.id as TodayApp) || Date.now() - (lastTry.get(app.id) ?? 0) < RETRY_MS) continue;
     lastTry.set(app.id, Date.now());
     await runInFrame(app, base, 'hubtoday', FRAME_MS);
     redrawToday();

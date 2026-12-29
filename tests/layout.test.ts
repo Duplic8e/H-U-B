@@ -12,9 +12,9 @@ it('starts with every app, in the usual order', () => {
 
 it('moves an app one place and stops at the ends', () => {
   saveLayout(move(APPS, readLayout(), 'lift', -1));
-  expect(ids()).toEqual(['ledger', 'lift', 'torque', 'french', 'pantry']);
+  expect(ids()).toEqual(['ledger', 'lift', 'torque', 'french', 'pantry', 'vault']);
   expect(ids(move(APPS, readLayout(), 'ledger', -1))).toEqual(ids());
-  expect(ids(move(APPS, readLayout(), 'pantry', 1))).toEqual(ids());
+  expect(ids(move(APPS, readLayout(), 'vault', 1))).toEqual(ids());
 });
 
 it('hides an app and shows it again', () => {
@@ -24,7 +24,7 @@ it('hides an app and shows it again', () => {
 });
 
 it('puts an app added later at the end, and survives a damaged entry', () => {
-  expect(ids({ order: ['pantry', 'lift'], hidden: [] })).toEqual(['pantry', 'lift', 'ledger', 'torque', 'french']);
+  expect(ids({ order: ['pantry', 'lift'], hidden: [] })).toEqual(['pantry', 'lift', 'ledger', 'torque', 'french', 'vault']);
   localStorage.setItem('hub-layout', '{"order":5,"hidden":[1,"lift"]}');
   expect(readLayout()).toEqual({ order: [], hidden: ['lift'] });
   localStorage.setItem('hub-layout', 'x');
